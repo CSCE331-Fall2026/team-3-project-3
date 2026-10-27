@@ -1,6 +1,6 @@
 # Team 3 — Panda Express POS Web App
 
-One-sentence description of the product.
+A publicly hosted, WCAG 2.2 AA–compliant point-of-sale and inventory web app for Panda Express that serves cashiers, managers, kitchen staff, and customers, who can place their own orders and earn rewards.
 
 ## Live Links
 - **Deployed app:** <URL or "TBD">
@@ -17,16 +17,16 @@ One-sentence description of the product.
 | Vishanth Yoganand | Back-end Lead |
 
 ## Novel Feature
-**What it is:** 2–3 sentences describing the feature.  
-We will be adding a rewards system in this project, where customers will earn points that they may redeem to earn free food items.
+**What it is:**  
+A customer rewards program. Signed-in customers earn points on every order and can redeem them for free menu items at checkout. Points balances and redemption history are stored in our database and displayed on the customer's account page.
 
-**Motivation:** the user problem/opportunity it addresses and which user type
-it serves (cashier, manager, customer, or kitchen staff). [1]
+**Motivation:**  
+Adding customer logins gives us the opportunity to reward repeat business. Rewards give customers a reason to sign in and order directly. This also gives managers data on repeat visits and redemption trends they can use in reports. The feature mainly serves customers, with secondary value for managers and cashiers: cashiers can apply a customer's rewards to an order at the register.
 
 ## Tech Stack
-- **Front-end:**
+- **Front-end:** Python, Flask
 - **Back-end:** Java/JDBC
 - **Database:** PostgreSQL on AWS
-- **Hosting service:**
-- **Authentication:**
+- **Hosting service:** Vercel
+- **Authentication:** Google OAuth
 
