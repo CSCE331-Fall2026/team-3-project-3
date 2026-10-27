@@ -1,13 +1,32 @@
-## Description
-This project is a Point of Sales(POS) system for Panda Express ran through a webapp, including a manager, cashier, and customer-facing interface.
+# Team 3 — Panda Express POS Web App
 
-## Novel Feature
-We will be adding a rewards system in this project, where customers will earn points that they may redeem to earn free food items.
+One-sentence description of the product.
+
+## Live Links
+- **Deployed app:** <URL or "TBD">
+- **Documentation:** <Cloudflare URL or "TBD">
+- **Project board (backlog + burn-up):** <GitHub Projects URL>
 
 ## Roles
+| Name | Role |
+|------|------|
+| Max Leal| Project Manager & Full-stack |
+| Madelyn Jaynes | Front-end Lead |
+| JP Roque | Front-end Lead |
+| Shakir Islam | Back-end Lead |
+| Vishanth Yoganand | Back-end Lead |
 
-JP Roque - Frontend
-Max Leal - Project Manager
-Shakir Islam - Backend
-Vishanth Yoganand - Backend
-Madelyn Jaynes - Frontend
+## Novel Feature
+**What it is:** 2–3 sentences describing the feature.  
+We will be adding a rewards system in this project, where customers will earn points that they may redeem to earn free food items.
+
+**Motivation:** the user problem/opportunity it addresses and which user type
+it serves (cashier, manager, customer, or kitchen staff). [1]
+
+## Tech Stack
+- **Front-end:**
+- **Back-end:** Java/JDBC
+- **Database:** PostgreSQL on AWS
+- **Hosting service:**
+- **Authentication:**
+
