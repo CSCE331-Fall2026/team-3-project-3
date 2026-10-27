@@ -28,5 +28,5 @@ Adding customer logins gives us the opportunity to reward repeat business. Rewar
 - **Back-end:** Java/JDBC
 - **Database:** PostgreSQL on AWS
 - **Hosting service:** Vercel
-- **Authentication:** Google OAuth
+- **Authentication:** Google OAuth2
 
