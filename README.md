@@ -26,7 +26,7 @@ Adding customer logins gives us the opportunity to reward repeat business. Rewar
 ## Tech Stack
 - **Front-end:** Python, Flask
 - **Back-end:** Java/JDBC
-- **Database:** PostgreSQL on AWS
+- **Database:** Neon
 - **Hosting service:** Vercel
 - **Authentication:** Google OAuth2
 
