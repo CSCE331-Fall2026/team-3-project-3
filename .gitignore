@@ -1,0 +1,11 @@
+# Secrets: database credentials and other environment config
+.env
+.env.*
+!.env.example
+
+# Database dumps
+*.dump
+*_dump.sql
+
+# Java build output
+*.class
