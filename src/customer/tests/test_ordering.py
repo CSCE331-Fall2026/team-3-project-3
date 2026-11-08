@@ -97,6 +97,19 @@ def test_photo_menu_and_guest_session(client):
     assert client.get('/api/session').json['guest']
 
 
+def test_legacy_food_categories_are_corrected(client):
+    with db.connect() as conn:
+        conn.execute('''INSERT INTO MenuItem VALUES
+            (8,'BLACK PEPPER SIRLOIN STEAK',6.5,'Drinks',0,TRUE),
+            (9,'STEAMED GINGER FISH',6.5,'Drinks',0,TRUE),
+            (10,'BLACK TEA - SMALL',2.49,'Drinks',0,TRUE)''')
+    menu = {item['id']: item for item in client.get('/api/menu').json['items']}
+    assert menu[8]['category'] == 'Entrees'
+    assert menu[9]['category'] == 'Entrees'
+    assert menu[10]['category'] == 'Drinks'
+    assert menu[4]['category'] == 'Drinks'
+
+
 def test_checkout_persists_components_stock_and_retries(client):
     post(client, '/auth/guest', {})
     quote = post(client, '/api/quote', {'cart': plate(2)}).json
@@ -235,3 +248,58 @@ def test_database_outage_does_not_expose_credentials(client, monkeypatch):
     response = client.get('/api/menu')
     assert response.status_code == 503
     assert 'secret' not in response.get_data(as_text=True)
+
+
+def test_history_requires_account(client):
+    assert client.get('/api/orders').status_code == 401
+    assert post(client, '/api/orders/1/reorder', {}).status_code == 401
+    post(client, '/auth/guest', {})
+    assert client.get('/api/orders').status_code == 401
+    assert post(client, '/api/orders/1/reorder', {}).status_code == 401
+
+
+def test_recent_history_is_private_and_reorder_uses_current_menu(client):
+    owner = db.google_customer('history-owner', 'Owner')
+    other = db.google_customer('history-other', 'Other')
+    old = db.checkout(plate(), owner, uuid4(), uuid4(), '11.91')
+    recent = db.checkout(plate(2), owner, uuid4(), uuid4(), '23.82')
+    foreign = db.checkout(plate(), other, uuid4(), uuid4(), '11.91')
+    guest = db.checkout([{'id': 4, 'quantity': 1, 'selections': []}], None,
+                        uuid4(), uuid4(), '3.78')
+    with db.connect() as conn:
+        conn.execute("UPDATE Orders SET OrderDate=CURRENT_DATE - INTERVAL '1 month' - INTERVAL '1 day' WHERE OrderID=%s", (old['order_id'],))
+    with client.session_transaction() as session:
+        session['customer_id'] = owner
+    orders = client.get('/api/orders').json['orders']
+    assert [order['order_id'] for order in orders] == [recent['order_id']]
+    assert orders[0]['receipt'] == recent
+    for excluded in [old, foreign, guest]:
+        assert post(client, f"/api/orders/{excluded['order_id']}/reorder", {}).status_code == 404
+    with db.connect() as conn:
+        conn.execute('UPDATE Inventory SET Quantity=20')
+        conn.execute('UPDATE MenuItem SET Price=12 WHERE MenuItemID=1')
+    before = counts()
+    result = post(client, f"/api/orders/{recent['order_id']}/reorder", {})
+    assert result.status_code == 200
+    assert result.json['cart'] == plate(2)
+    assert result.json['quote']['total'] == '25.98'
+    assert counts() == before  # Reorder prepares a cart; it never places an order.
+    with db.connect() as conn:
+        conn.execute('UPDATE MenuItem SET Active=FALSE WHERE MenuItemID=3')
+    assert post(client, f"/api/orders/{recent['order_id']}/reorder", {}).status_code == 409
+    assert counts() == before
+    with client.session_transaction() as session:
+        session['customer_id'] = other
+    assert post(client, f"/api/orders/{recent['order_id']}/reorder", {}).status_code == 404
+
+
+def test_history_empty_and_newest_first(client):
+    customer = db.google_customer('history-sort', 'Customer')
+    with client.session_transaction() as session:
+        session['customer_id'] = customer
+    assert client.get('/api/orders').json == {'orders': []}
+    first = db.checkout(plate(), customer, uuid4(), uuid4(), '11.91')
+    second = db.checkout(plate(), customer, uuid4(), uuid4(), '11.91')
+    with db.connect() as conn:
+        conn.execute("UPDATE Orders SET OrderDate=CURRENT_DATE - 1 WHERE OrderID=%s", (first['order_id'],))
+    assert [o['order_id'] for o in client.get('/api/orders').json['orders']] == [second['order_id'], first['order_id']]

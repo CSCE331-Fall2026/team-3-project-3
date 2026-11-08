@@ -24,8 +24,14 @@ At the user's request, Codex generated the separate `src/customer/` Flask applic
 
 Codex consulted the existing Java cashier implementation and repository database documentation to align the new interface with the existing POS schema. It also consulted [Authlib's Flask documentation](https://docs.authlib.org/en/latest/oauth2/client/web/flask.html) and [Psycopg's transaction documentation](https://www.psycopg.org/psycopg3/docs/basic/transactions.html), and used the Sites and Neon skills as workflow guidance.
 
+## Customer order history and reordering
+
+At the user's request, OpenAI Codex extended the customer application to let signed-in customers view their account's web orders from the past calendar month and reorder them. Codex generated the account-scoped history and reorder endpoints, database queries, previous-orders dialog, cart restoration with replacement confirmation, and setup documentation updates. Reorders preserve quantities and meal selections, validate current prices and availability, and require normal checkout review. The existing Google login already creates an account on the first verified sign-in; Codex clarified this in the sign-in interface.
+
+Codex used the Neon Postgres and parent Neon skills as database workflow guidance and added integration tests for login requirements, account isolation, expired orders, empty history, ordering by date, preserved selections, updated prices, and unavailable items. All 25 customer integration tests passed against an isolated local PostgreSQL database. JavaScript syntax and Git whitespace checks also passed. Live Google authorization and visual browser testing were not performed for this extension, and no hosted migration or deployment was performed.
+
 ## Verification and limitations
 
-Codex ran 21 integration tests successfully against an isolated temporary PostgreSQL database, checked JavaScript syntax, compiled the Python files, and checked for whitespace errors. The tests included simulated write failures, concurrent orders, and duplicate checkout requests.
+For the initial customer ordering implementation, Codex ran 21 integration tests successfully against an isolated temporary PostgreSQL database, checked JavaScript syntax, compiled the Python files, and checked for whitespace errors. The tests included simulated write failures, concurrent orders, and duplicate checkout requests.
 
 No hosted Neon database migration or deployment was performed. Real Google authorization and visual browser testing were not completed. The application requires database configuration, the included migration, a session secret, and Google OAuth credentials for account login. Human review and testing against the configured development environment remain necessary; the automated checks do not establish production readiness.

@@ -114,3 +114,6 @@ footer{gap:20px}
 .card:hover{box-shadow:0 8px 20px #332b1612}
 }
 
+
+.past-order{border-top:1px solid #ddd;padding:18px 0}
+.account{flex-wrap:wrap;gap:8px}

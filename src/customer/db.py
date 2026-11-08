@@ -50,7 +50,10 @@ def image_name(name):
 def menu_rows(conn):
     return conn.execute('''
         SELECT m.MenuItemID AS id, m.MenuItemName AS name, m.Price AS price,
-               m.Category AS category, COALESCE(m.EntreeCount, 0) AS entree_count,
+               CASE WHEN m.Category = 'Drinks'
+                         AND m.MenuItemName ~* '\\m(STEAK|STEAMED)\\M'
+                    THEN 'Entrees' ELSE m.Category END AS category,
+               COALESCE(m.EntreeCount, 0) AS entree_count,
                (EXISTS (SELECT 1 FROM MenuItemInventory r WHERE r.MenuItemID=m.MenuItemID)
                 AND NOT EXISTS (
                     SELECT 1 FROM MenuItemInventory r
@@ -183,3 +186,20 @@ def account(customer_id):
     with connect() as conn:
         return conn.execute('SELECT full_name, points FROM customer WHERE customer_id=%s',
                             (customer_id,)).fetchone()
+
+
+def recent_orders(customer_id, order_id=None):
+    """Return only this account's web orders within the past calendar month."""
+    with connect() as conn:
+        rows = conn.execute('''SELECT w.order_id, o.OrderDate AS date,
+                o.OrderTime AS time, w.receipt
+            FROM customer_web_order w JOIN Orders o ON o.OrderID=w.order_id
+            WHERE w.customer_id=%s
+              AND o.OrderDate + o.OrderTime >= CURRENT_TIMESTAMP - INTERVAL '1 month'
+              AND o.OrderDate + o.OrderTime <= CURRENT_TIMESTAMP
+              AND (%s::integer IS NULL OR w.order_id=%s)
+            ORDER BY o.OrderDate DESC, o.OrderTime DESC, w.order_id DESC''',
+            (customer_id, order_id, order_id)).fetchall()
+    return [{'order_id': row['order_id'],
+             'placed_at': f"{row['date'].isoformat()}T{row['time'].isoformat()}",
+             'receipt': row['receipt']} for row in rows]

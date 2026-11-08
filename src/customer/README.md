@@ -36,6 +36,10 @@ Set `GOOGLE_REDIRECT_URI` to the same URI. In deployment, use your HTTPS origin,
 
 Accounts are linked by verified Google subject, never by matching a name or phone number. First login creates a customer row with an empty phone number; this app does not collect phone numbers. Existing sample customer rows have no identity proof and are not automatically claimed. Points are displayed but earning/redemption rules are outside this interface.
 
+## Previous orders
+
+Signed-in customers can open **Previous orders** to see their account's web orders from the rolling past calendar month, newest first. Guest orders and other customers' orders are excluded. Each order shows its date, quantities, meal choices, and original total. Reorder restores the order into the cart (with confirmation before replacing an existing cart), validates current availability and prices, and requires normal checkout review. Unavailable orders leave the existing cart untouched. No additional migration is required.
+
 ## Ordering behavior
 
 - Active menu items, categories, prices, and meal sizes come from PostgreSQL.

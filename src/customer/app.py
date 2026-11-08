@@ -138,6 +138,25 @@ def create_app(test_config=None):
             receipt, _ = db.validate_cart(conn, body.get('cart'))
         return jsonify(receipt)
 
+    @app.get('/api/orders')
+    def order_history():
+        if not session.get('customer_id'):
+            return jsonify(error='Log in to view your previous orders.'), 401
+        return jsonify(orders=db.recent_orders(session['customer_id']))
+
+    @app.post('/api/orders/<int:order_id>/reorder')
+    def reorder(order_id):
+        if not session.get('customer_id'):
+            return jsonify(error='Log in to reorder a previous order.'), 401
+        orders = db.recent_orders(session['customer_id'], order_id)
+        if not orders:
+            return jsonify(error='This order is not available in your recent orders.'), 404
+        cart = [{key: line[key] for key in ('id', 'quantity', 'selections')}
+                for line in orders[0]['receipt']['lines']]
+        with db.connect() as conn:
+            receipt, _ = db.validate_cart(conn, cart)
+        return jsonify(cart=cart, quote=receipt)
+
     @app.post('/api/orders')
     def order():
         if not session.get('customer_id') and not session.get('guest'):

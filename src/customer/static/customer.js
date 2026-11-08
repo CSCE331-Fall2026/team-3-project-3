@@ -50,6 +50,8 @@ async function loadIdentity() {
   const data = await api('/api/session');
   csrf = data.csrf;
   state.customer = data.customer;
+  $('history-button').hidden = !data.customer;
+  if (!data.customer) { $('history-orders').replaceChildren(); $('history-dialog').close(); }
   state.guest = data.guest;
   $('identity').textContent = data.customer ? `${data.customer.full_name} · ${data.customer.points} points` : data.guest ? 'Ordering as a guest' : 'Welcome to Panda';
   $('account-button').textContent = data.customer ? 'Sign out' : 'Log in';
@@ -80,7 +82,7 @@ async function loadMenu() {
 function renderMenu() {
   for (const button of $('categories').children) button.setAttribute('aria-pressed', String(button.textContent === state.category));
   const term = $('search').value.trim().toLowerCase();
-  const items = state.items.filter(item => (!term ? item.category === state.category : item.name.toLowerCase().includes(term)));
+  const items = state.items.filter(item => item.category === state.category && item.name.toLowerCase().includes(term));
   const groups = new Map();
   for (const item of items) {
     const name = item.category === 'Drinks' ? item.name.replace(/ - (KIDS|SMALL|MEDIUM|MEDDIUM|LARGE)$/, '') : item.name;
@@ -273,3 +275,52 @@ if (new URLSearchParams(location.search).has('auth_error')) {
   showWelcome();
   history.replaceState(null, '', '/');
 }
+
+let historyRevision = 0;
+async function loadHistory() {
+  const revision = ++historyRevision;
+  $('history-orders').replaceChildren();
+  $('history-status').textContent = 'Loading your orders…';
+  $('retry-history').hidden = true;
+  try {
+    const data = await api('/api/orders');
+    if (revision !== historyRevision || !state.customer) return;
+    $('history-status').textContent = data.orders.length ? '' : 'No orders in the past month. Orders placed while signed in will appear here.';
+    for (const order of data.orders) {
+      const card = node('article', undefined, 'past-order');
+      card.append(node('h3', `Order #${order.order_id}`));
+      card.append(node('p', new Date(order.placed_at).toLocaleString()));
+      for (const line of order.receipt.lines) {
+        card.append(node('p', `${line.quantity} × ${title(line.name)}${line.choice_names.length ? ' — ' + line.choice_names.map(title).join(' / ') : ''}`));
+      }
+      card.append(node('p', 'Original total: ' + currency(order.receipt.total)));
+      const button = node('button', 'Reorder', 'button');
+      button.disabled = !!state.pending || state.busy;
+      button.addEventListener('click', async () => {
+        if (state.pending || state.busy) return;
+        if (state.cart.length && !window.confirm('Replace your current cart with this previous order?')) return;
+        button.disabled = true;
+        $('history-status').textContent = 'Checking current prices and availability…';
+        try {
+          const result = await api(`/api/orders/${order.order_id}/reorder`, {});
+          if (!state.customer || state.pending || state.busy) return;
+          state.cart = result.cart;
+          persist();
+          await renderCart();
+          $('history-dialog').close();
+          $('cart-status').textContent = 'Previous order restored. Review current prices before placing your order.';
+          $('cart-title').scrollIntoView({block: 'center'});
+        } catch (error) { $('history-status').textContent = error.message; }
+        finally { button.disabled = !!state.pending || state.busy; }
+      });
+      card.append(button); $('history-orders').append(card);
+    }
+    if (state.pending) $('history-status').textContent = 'Confirm your pending checkout before reordering.';
+  } catch (error) {
+    if (revision !== historyRevision) return;
+    $('history-status').textContent = error.message;
+    $('retry-history').hidden = false;
+  }
+}
+$('history-button').addEventListener('click', () => { $('history-dialog').showModal(); loadHistory(); });
+$('retry-history').addEventListener('click', loadHistory);
