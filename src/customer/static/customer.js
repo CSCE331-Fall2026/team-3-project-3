@@ -82,19 +82,21 @@ async function loadMenu() {
 function renderMenu() {
   for (const button of $('categories').children) button.setAttribute('aria-pressed', String(button.textContent === state.category));
   const term = $('search').value.trim().toLowerCase();
-  const items = state.items.filter(item => item.category === state.category && item.name.toLowerCase().includes(term));
+  const items = state.items.filter(item => item.category === state.category);
   const groups = new Map();
   for (const item of items) {
-    const name = item.category === 'Drinks' ? item.name.replace(/ - (KIDS|SMALL|MEDIUM|MEDDIUM|LARGE)$/, '') : item.name;
+    const name = / CUB MEAL \(/i.test(item.name) ? 'Cub Meal' :
+      item.category === 'Drinks' ? item.name.replace(/ - (KIDS|SMALL|MEDIUM|MEDDIUM|LARGE)$/, '') : item.name;
     if (!groups.has(name)) groups.set(name, []);
     groups.get(name).push(item);
   }
   $('menu-grid').replaceChildren();
-  $('menu-status').textContent = items.length ? '' : 'No items found. Try another category or search.';
   for (const [name, variants] of groups) {
+    if (!name.toLowerCase().includes(term) && !variants.some(v => v.name.toLowerCase().includes(term))) continue;
+    const cubMeal = name === 'Cub Meal';
     let item = variants.find(v => v.available) || variants[0];
     const card = node('article', undefined, 'card');
-    card.append(photo({...item, name}));
+    card.append(photo({...item, name, image: cubMeal ? variants.find(v => v.image)?.image : item.image}));
     const body = node('div', undefined, 'card-body');
     body.append(node('h3', title(name)));
     if (item.entree_count) body.append(node('p', `1 side + ${item.entree_count} ${item.entree_count === 1 ? 'entree' : 'entrees'}`, 'description'));
@@ -104,11 +106,13 @@ function renderMenu() {
     add.disabled = !item.available || !!state.pending;
     add.setAttribute('aria-label', `${item.entree_count ? 'Build' : 'Add'} ${title(name)}`);
     if (variants.length > 1) {
-      const label = node('label', 'Size ', 'description');
+      const choiceLabel = cubMeal ? 'Meal' : 'Size';
+      const label = node('label', choiceLabel + ' ', 'description');
       const select = node('select');
-      select.setAttribute('aria-label', `Size for ${title(name)}`);
+      select.setAttribute('aria-label', `${choiceLabel} for ${title(name)}`);
       for (const variant of variants) {
-        const option = node('option', title(variant.name.split(' - ').pop()) + (!variant.available ? ' (unavailable)' : ''));
+        const optionName = cubMeal ? variant.name.split(/ CUB MEAL \(/i)[0] : variant.name.split(' - ').pop();
+        const option = node('option', title(optionName) + (!variant.available ? ' (unavailable)' : ''));
         option.value = variant.id;
         option.selected = variant.id === item.id;
         select.append(option);
@@ -117,13 +121,14 @@ function renderMenu() {
         item = variants.find(v => v.id === Number(select.value));
         price.textContent = currency(item.price);
         add.disabled = !item.available || !!state.pending;
-        add.textContent = item.available ? '+ Add' : 'Unavailable';
+        add.textContent = item.available ? (item.entree_count ? 'Build meal' : '+ Add') : 'Unavailable';
       });
       label.append(select); body.append(label);
     }
     add.addEventListener('click', () => item.entree_count ? buildMeal(item) : addLine(item, []));
     bottom.append(price, add); body.append(bottom); card.append(body); $('menu-grid').append(card);
   }
+  $('menu-status').textContent = $('menu-grid').children.length ? '' : 'No items found. Try another category or search.';
 }
 function buildMeal(item) {
   $('meal-title').textContent = 'Build your ' + title(item.name);

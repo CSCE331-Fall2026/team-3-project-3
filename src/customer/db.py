@@ -36,7 +36,8 @@ def connect():
 
 def image_name(name):
     """Only reuse photos for the same food or drink, never a different flavor."""
-    images = {p.stem.upper(): p.name for p in IMAGES.iterdir() if p.suffix in ('.png', '.webp')}
+    images = {p.stem.upper(): p.name for p in IMAGES.iterdir()
+              if p.suffix.lower() in ('.png', '.webp', '.jpg', '.jpeg', '.avif')}
     name = name.upper().strip()
     if name in images:
         return images[name]
@@ -44,7 +45,15 @@ def image_name(name):
     base = re.sub(r' - CUB MEAL(?: ENTREE)?$', '', base)
     if base == 'SUPER GREENS ENTREE':
         base = 'SUPER GREENS'
-    return images.get(base)
+    if base == 'HOT & SOUR SOUP - CUP':
+        base = 'HOT & SOUR SOUP - BOWL'
+    # Share each fountain drink's size-free photo across its size options.
+    base = re.sub(r' \((?:PR|TX) ONLY\)$', '', base)
+    if base in images:
+        return images[base]
+    # Diet/light versions can share the regular drink's photo when needed.
+    regular = re.sub(r'\b(?:DIET|LIGHT|LITE|ZERO SUGAR|ZERO)\b\s*', '', base).strip()
+    return images.get(regular)
 
 
 def menu_rows(conn):
