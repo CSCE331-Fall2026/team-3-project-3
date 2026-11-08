@@ -9,3 +9,8 @@
 
 # Java build output
 *.class
+
+# Python local environments and generated caches
+__pycache__/
+.pytest_cache/
+.venv/

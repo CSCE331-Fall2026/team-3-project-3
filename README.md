@@ -30,3 +30,7 @@ Adding customer logins gives us the opportunity to reward repeat business. Rewar
 - **Hosting service:** Vercel
 - **Authentication:** Google OAuth2
 
+## Customer interface
+
+The separate customer ordering app is in [`src/customer`](src/customer/README.md). It includes a photo menu, customizable meals, a cart, guest ordering, and Google account login. See its README for database migration, configuration, and local startup instructions.
+
