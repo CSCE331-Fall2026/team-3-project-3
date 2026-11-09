@@ -2,7 +2,7 @@
 
 ## Tool
 
-OpenAI Codex was used as a coding assistant during this work.
+OpenAI Codex and Anthropic Claude were used as coding assistants during this work. Each section names the tool used.
 
 ## Image filenames
 
@@ -50,6 +50,18 @@ At the user's request, OpenAI Codex implemented the Sprint 1 restock report and 
 An accompanying cashier schedule feature (employee/shift tables, schedule views, and a staff PIN login) was prototyped and then fully removed at the user's request, including dropping its tables from the dev database.
 
 Codex compiled the full Java GUI with `javac` and validated the migration, its re-run safety, and every new SQL query and DAO method against a scratch local PostgreSQL instance loaded with stand-in POS tables and exercised over JDBC. The migration has not been applied to the hosted Neon database, and the Swing interfaces were not exercised visually or against live data; human verification on the dev branch remains necessary.
+
+## Combined web app and web cashier/manager (Claude)
+
+At JP Roque's request, Anthropic Claude ported the Java Swing cashier and manager GUI (`src/team-3-project-1/gui`) to Flask and merged it with the customer app into one application:
+
+- Generated `src/app.py` (combined app factory), `src/staff/` (database layer, routes, templates, CSS, JavaScript), and `src/staff/tests/test_staff.py`.
+- Converted `src/customer/app.py` into a blueprint without changing its routes or behavior, updated three `url_for` calls in its template, and added a footer link to the staff pages.
+- Added a session timezone setting to `src/customer/db.py` `connect()` so web orders store local restaurant dates like the Java JDBC client.
+- Ported the newer Java features (ticket duplication, meal editing with extra-component pricing, profit/margin reports, restock at threshold) by reading the Java sources in this repository.
+- Updated README files, `.env.example`, `CHANGELOG.md`, and this file.
+
+Claude ran the existing 25 customer integration tests and 12 new staff integration tests against an isolated local PostgreSQL database (all passed), and exercised the cashier, meal editor, checkout, manager pages, reports, and order-history dialog in a headless browser against local sample data, checking for Content-Security-Policy and console errors. It was not run against the Neon dev branch, Google login was not exercised, and nothing was deployed. Human review and testing on the dev branch remain necessary.
 
 ## Verification and limitations
 

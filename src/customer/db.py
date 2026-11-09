@@ -31,7 +31,16 @@ def connect():
         options['user'] = os.environ['DB_USER']
     if not standard_url and os.environ.get('DB_PASSWORD'):
         options['password'] = os.environ['DB_PASSWORD']
-    return psycopg.connect(url, **options)
+    conn = psycopg.connect(url, **options)
+    # Store order dates/times in restaurant time, like the Java JDBC driver does
+    # (it sends the laptop's timezone); the database default on Neon is UTC.
+    conn.execute("SELECT set_config('TimeZone', %s, false)", (timezone_name(),))
+    conn.commit()
+    return conn
+
+
+def timezone_name():
+    return os.environ.get('POS_TIMEZONE', 'America/Chicago')
 
 
 def image_name(name):

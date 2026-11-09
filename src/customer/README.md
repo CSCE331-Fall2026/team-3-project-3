@@ -1,6 +1,6 @@
 # Customer ordering
 
-A separate Flask interface for customer self-ordering, using the existing PostgreSQL POS tables and the photos in `pandaimages/`. Run commands below from the repository root.
+The customer self-ordering part of the combined Flask web app (see the root README; cashier and manager pages live in `src/staff`), using the existing PostgreSQL POS tables and the photos in `pandaimages/`. Run commands below from the repository root.
 
 ## Start locally
 
@@ -19,7 +19,7 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 Apply `src/customer/migrations/001_customer_ordering.sql` using the dev database SQL editor, or `psql` with your dev connection. The migration adds Google identity and customer order association tables. It preserves existing customer rows. The original POS tables must already exist, including `MenuItem.EntreeCount`, `MenuItemInventory`, `Inventory.Active`, and `OrderItemSelection` from the existing meal ordering implementation. The app never creates or modifies schema during a request.
 
 ```bash
-.venv/bin/flask --app src.customer.app run
+.venv/bin/flask --app src.app run
 ```
 
 Open **http://127.0.0.1:5000**. Guests can order without Google credentials. Database configuration and the migration are required for both guests and signed-in orders. The page reports database outages; it does not silently substitute sample data.
@@ -50,14 +50,14 @@ Signed-in customers can open **Previous orders** to see their account's web orde
 - Browser checkout request IDs prevent duplicate orders after lost responses. An uncertain request stays pending until retried. The cart survives Google redirects and page reloads when browser storage is available.
 - Orders are placed for payment at the counter. No online payment processor is integrated.
 
-The customer app connects directly with Psycopg, as allowed in `docs/DATABASE.md`. The Java cashier and manager remain separate applications. This change is local repository source; deployment/routing to the project's hosting service is not included.
+The customer app connects directly with Psycopg, as allowed in `docs/DATABASE.md`. It is registered as a blueprint in `src/app.py` alongside the web cashier and manager (`src/staff`); `flask --app src.customer.app run` still works and starts the same combined app. Each connection sets the session timezone to `POS_TIMEZONE` (default `America/Chicago`) so order dates match the Java app.
 
 ## Tests
 
 Install `pytest` in the environment and point `CUSTOMER_TEST_DATABASE_URL` at a **disposable local database**, then run:
 
 ```bash
-.venv/bin/python -m pytest src/customer/tests -q
+.venv/bin/python -m pytest src -q
 node --check src/customer/static/customer.js
 ```
 

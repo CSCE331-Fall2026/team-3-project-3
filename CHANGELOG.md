@@ -1,3 +1,12 @@
+# Combined Flask web app: customer, cashier, and manager
+
+- Added `src/app.py`, one Flask app serving customer ordering at `/`, a staff mode select at `/staff`, the cashier at `/cashier`, and PIN-protected manager pages at `/manager/...`. Run with `flask --app src.app run`; `flask --app src.customer.app run` still works.
+- Added `src/staff`, a Flask port of the Java cashier and manager GUI: drink size picker, meal builder, ticket duplicate/edit meal, transactional checkout (same lock order as the Java cashier and customer checkout), inventory and menu editing, add/reactivate/discontinue, order history, and the sales, daily profit margin, usage, restock, and X-report reports.
+- `src/customer/app.py` is now a blueprint; its CSRF check, security headers, and session settings apply to the whole app. The customer page footer links to `/staff`.
+- Database connections now set the session timezone from `POS_TIMEZONE` (default `America/Chicago`) so web orders get the same local dates/times as Java orders; Neon defaults to UTC.
+- New settings in `.env.example`: `MANAGER_PIN`, `POS_TIMEZONE`. No schema changes; the existing customer and unit-cost migrations are required.
+- Added `src/staff/tests` (12 integration tests) and a root `requirements.txt`.
+
 # Cashier item duplication, editable meals, and sales margins
 
 - Cashiers can duplicate any selected ticket line, preserving meal selections; stock is re-validated for the copy.
