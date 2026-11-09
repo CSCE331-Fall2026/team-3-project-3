@@ -15,7 +15,7 @@
 
 ## Meeting 1 — Sprint Planning
 
-- **Date/time:** 2026-11-03,
+- **Date/time:** 2026-11-03, ~18 minutes
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** Null
 
@@ -30,7 +30,7 @@
 
 ## Meeting 2 — Daily Scrum (Stand-up)
 
-- **Date/time:** 2026-11-04
+- **Date/time:** 2026-11-04 ~30 mins
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** null
 
@@ -44,7 +44,7 @@ porting code so as to maintain older functionality
 
 ## Meeting 3 — Daily Scrum (Stand-up)
 
-- **Date/time:** 2026-11-05
+- **Date/time:** 2026-11-05 ~24 mins
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** null
 
@@ -60,7 +60,7 @@ backend/pm work on hosting
 
 ## Meeting 4 — Daily Scrum (Stand-up)
 
-- **Date/time:** 2026-11-06
+- **Date/time:** 2026-11-06 ~15 mins
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** null
 
@@ -73,27 +73,31 @@ backend/pm work on hosting
 
 ---
 
-## Meeting 5 — Daily Scrum (Stand-up, optional but recommended)
+## Meeting 5 — Daily Scrum 
 
-- **Date/time:** 2026-11-07
+- **Date/time:** 2026-11-09 ~24 minutes
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** null
 
 **Progress since last meeting:**
 - Manager restock report fixed to at-or-below threshold; daily profit margin report added (Stories 3–4)
 - Cashier item duplication + editable bowls/plates done (Stories 5–6)
+- oauth2 works as expected
 
 **Blockers raised:**
 - None /
 
 **Decisions made:**
 - _finish tying up loose ends
+- gunicorn is now better than flask
+- kitchen staff tab should be on cashier side that shows open orders shall be adjourned sprint 2
+- madelyn working on re-activating feature for old menu items
 
 ---
 
 ## Meeting 6 — Sprint Retrospective
 
-- **Date/time:** 2026-11-07
+- **Date/time:** 2026-11-07 ~31 mins
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** null
 
@@ -109,14 +113,19 @@ backend/pm work on hosting
   change, not unfinished work. _
 
 **What went well:** _
-- Neon migration went smoothly
-- Customer app ended up more complete than planned (guest ordering, reorder, inventory-safe checkout)
-- Deployment pipeline (Render + Neon production branch) works end to end
+- Neon migration was smooth (vishanth)
+- Customer side set-up well (madylyn)
+- all organized, well timed (shakir, jp)
+- Customer app ended up more complete than planned (max) 
+- Deployment pipeline works end to end (max)
 
 **What didn't go well:** _
+- Multiple people working in parallel when unnecessary (jp)
+- Communication lacked full clarity (shakir)
+- images collection incomplete (madeyln)
 - Exams week compressed most work into the last two days
-- Deploying happened at the very end of the sprint, no buffer for user feedback
-- Sprint goal/backlog drifted (schedule story) without updating the board right away
+- Deploying happened at the very end of the sprint, no buffer for user feedback (max)
+- Sprint goal/backlog drifted (schedule story) without updating the board right away (max)
 
 **Action items to adjust future sprints** 
 - Use feature branches + reviewed PRs so the DoD is actually met

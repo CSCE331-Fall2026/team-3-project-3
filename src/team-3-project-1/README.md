@@ -180,6 +180,8 @@ from `gui/` because both directories contain a default-package `DbSetup` class.
 | `web_scraper.py` | Selenium nutrition scraper that writes `results.csv`. |
 | `drop_sales.sql` | Removes the project database tables for a reset. |
 | `validation.sql` | Sales, stock, and meal-selection validation queries. |
+| `DatabaseERD.pdf` | Schema diagram regenerated from the live database (2026-11-09). |
+| `DatabaseERD.md` | Mermaid source for the ERD; edit this and regenerate the PDF on schema changes. |
 | `gui/DbSetup.java` | Database login configuration for the GUI and JDBC demos. |
 | `gui/ModeSelect.java` | Shared database connection and cashier/manager selection screen. |
 | `gui/CashierGUI.java` | Menu browsing, meal selection, ticket, and transactional checkout. |
