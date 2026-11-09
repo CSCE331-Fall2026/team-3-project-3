@@ -3,30 +3,29 @@
 import csv
 
 from selenium import webdriver
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
 
-def scrapeWebsite(url):
+def scrape_website(url):
     """Load nutrition rows from the URL and save their cells as CSV data."""
-    chromeOptions = Options()
+    chrome_options = Options()
     # chromeOptions.add_argument("--headless")
-    chromeOptions.add_argument("--no-sandbox")
-    chromeOptions.add_argument("--disable-dev-shm-usage")
+    chrome_options.add_argument("--no-sandbox")
+    chrome_options.add_argument("--disable-dev-shm-usage")
 
-    driver = webdriver.Chrome(options=chromeOptions)
+    driver = webdriver.Chrome(options=chrome_options)
     driver.get(url)
 
     try:
         # Wait up to 15 seconds for nutrition rows to appear
         WebDriverWait(driver, 15).until(
-            EC.presence_of_all_elements_located(
-                (By.CSS_SELECTOR, "tr.row-nutrition")
-            )
+            EC.presence_of_all_elements_located((By.CSS_SELECTOR, "tr.row-nutrition"))
         )
-    except:
+    except TimeoutException:
         print("Could not find nutrition rows.")
         print(driver.title)
         driver.quit()
@@ -36,7 +35,7 @@ def scrapeWebsite(url):
 
     print("Rows found:", len(rows))
 
-    scrapedData = []
+    scraped_data = []
 
     for row in rows:
         cells = row.find_elements(By.TAG_NAME, "td")
@@ -48,32 +47,34 @@ def scrapeWebsite(url):
 
         print(values)
 
-        scrapedData.append(values)
+        scraped_data.append(values)
 
     driver.quit()
 
     with open("results.csv", "w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
 
-        writer.writerow([
-            "Menu Item",
-            "Portion",
-            "Calories",
-            "Calories From Fat",
-            "Total Fat",
-            "Saturated Fat",
-            "Trans Fat",
-            "Cholesterol",
-            "Sodium",
-            "Total Carbs",
-            "Dietary Fiber",
-            "Sugars",
-            "Protein"
-        ])
+        writer.writerow(
+            [
+                "Menu Item",
+                "Portion",
+                "Calories",
+                "Calories From Fat",
+                "Total Fat",
+                "Saturated Fat",
+                "Trans Fat",
+                "Cholesterol",
+                "Sodium",
+                "Total Carbs",
+                "Dietary Fiber",
+                "Sugars",
+                "Protein",
+            ]
+        )
 
-        writer.writerows(scrapedData)
+        writer.writerows(scraped_data)
 
 
 if __name__ == "__main__":
-    targetUrl = "https://www.pandaexpress.com/nutritioninformation"
-    scrapeWebsite(targetUrl)
+    target_url = "https://www.pandaexpress.com/nutritioninformation"
+    scrape_website(target_url)

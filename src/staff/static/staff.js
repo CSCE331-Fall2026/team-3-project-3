@@ -1,5 +1,6 @@
 // Small client-side helpers that replace the Swing dialogs and table state.
-(function () {
+
+(function() {
   let leaving = false;
 
   // Buttons that only show a message ("Inventory view is manager only.")
@@ -14,16 +15,18 @@
 
   // --- Editable tables (Inventory amounts / Menu prices) -------------------
   const editForm = document.querySelector("form[data-editable]");
+  // Count edited rows in the current table.
   const dirtyCount = () =>
     editForm ? editForm.querySelectorAll("tr.dirty").length : 0;
 
   if (editForm) {
     const label = editForm.querySelector(".unsaved-label");
     const total = editForm.querySelectorAll("tr[data-row]").length;
+    // Update the table status to reflect unsaved edits.
     const refresh = () => {
       const n = dirtyCount();
-      label.textContent = n ? `${n} unsaved change${n === 1 ? "" : "s"}`
-                            : `${total} ${editForm.dataset.noun}`;
+      label.textContent = n ? `${n} unsaved change${n === 1 ? "" : "s"}` :
+        `${total} ${editForm.dataset.noun}`;
       label.classList.toggle("error", n > 0);
       label.classList.toggle("muted", n === 0);
     };
@@ -41,7 +44,10 @@
     editForm.addEventListener("submit", (e) => {
       const n = dirtyCount();
       const msg = editForm.dataset.confirmSave;
-      if (n && msg && !confirm(msg.replace("{n}", n))) { e.preventDefault(); return; }
+      if (n && msg && !confirm(msg.replace("{n}", n))) {
+        e.preventDefault();
+        return;
+      }
       leaving = true;
     });
     // "Refresh" discards unsaved edits
@@ -51,7 +57,10 @@
         else leaving = true;
       }));
     window.addEventListener("beforeunload", (e) => {
-      if (!leaving && dirtyCount()) { e.preventDefault(); e.returnValue = ""; }
+      if (!leaving && dirtyCount()) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
     });
   }
 
@@ -69,18 +78,24 @@
   if (reForm) {
     const sel = reForm.querySelector("#item_id");
     const qty = reForm.querySelector("#quantity");
+    // Show the selected inventory ingredient's preserved unit, threshold, and shelf life.
     const show = () => {
       const o = sel.selectedOptions[0];
       document.getElementById("r-unit").textContent = o.dataset.unit;
       document.getElementById("r-threshold").textContent = o.dataset.threshold;
       document.getElementById("r-shelf").textContent = `${o.dataset.shelf} days`;
     };
-    sel.addEventListener("change", () => { show(); qty.value = ""; });
+    sel.addEventListener("change", () => {
+      show();
+      qty.value = "";
+    });
     show();
     reForm.addEventListener("submit", (e) => {
       const o = sel.selectedOptions[0];
       if (qty.value === "") return; // server reports the validation error
-      if (!confirm(`Reactivate "${o.text}" with a starting quantity of ${qty.value} ${o.dataset.unit}?`))
+      if (!confirm(
+          `Reactivate "${o.text}" with a starting quantity of ${qty.value} ${o.dataset.unit}?`
+          ))
         e.preventDefault();
     });
   }
@@ -88,15 +103,23 @@
   // --- Order history: item popup -------------------------------------------
   const dialog = document.getElementById("order-dialog");
   if (dialog) {
+    // Load order details and open the history dialog.
     const open = async (id) => {
       const res = await fetch(`/manager/orders/${id}.json`);
       const data = await res.json();
-      if (!res.ok) { alert("Error loading order items: " + data.error); return; }
+      if (!res.ok) {
+        alert("Error loading order items: " + data.error);
+        return;
+      }
       document.getElementById("order-title").textContent = `Order #${id} Items`;
       const body = document.getElementById("order-items");
       body.replaceChildren(...data.items.map((it) => {
         const tr = document.createElement("tr");
-        for (const [v, cls] of [[it.name, ""], [it.qty, "num"], [it.selections, ""]]) {
+        for (const [v, cls] of [
+            [it.name, ""],
+            [it.qty, "num"],
+            [it.selections, ""]
+          ]) {
           const td = document.createElement("td");
           td.textContent = v ?? "";
           if (cls) td.className = cls;
@@ -109,7 +132,9 @@
     };
     document.querySelectorAll("tr[data-order]").forEach((tr) => {
       tr.addEventListener("click", () => open(tr.dataset.order));
-      tr.addEventListener("keydown", (e) => { if (e.key === "Enter") open(tr.dataset.order); });
+      tr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") open(tr.dataset.order);
+      });
     });
   }
 })();

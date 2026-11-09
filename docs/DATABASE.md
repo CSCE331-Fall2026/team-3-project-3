@@ -5,10 +5,10 @@ It holds the same tables and data as Project 2. Ask Vishanth for access.
 
 ## Branches: which database to use
 
-| Branch | Use it for | Who points at it |
-|---|---|---|
-| `dev` | Local development, testing, trying schema changes | Everyone's local `.env` |
-| `production` | The deployed app only | The hosting service's environment variables |
+| Branch       | Use it for                                        | Who points at it                            |
+| ------------ | ------------------------------------------------- | ------------------------------------------- |
+| `dev`        | Local development, testing, trying schema changes | Everyone's local `.env`                     |
+| `production` | The deployed app only                             | The hosting service's environment variables |
 
 **Never point your local code at `production`.** If you break `dev`, it can be reset from
 `production` in the Neon console (Branches → `dev` → Reset from parent).
@@ -16,9 +16,9 @@ It holds the same tables and data as Project 2. Ask Vishanth for access.
 ## 1. Get the connection details
 
 1. Get invited to the Neon project, then sign in at console.neon.tech.
-2. Open **Team 3 Project 3** → **Connect**.
-3. Choose branch **`dev`**, database `neondb`, and turn **connection pooling off**.
-4. Note the host (`ep-....us-east-1.aws.neon.tech`), the user, and the password.
+1. Open **Team 3 Project 3** → **Connect**.
+1. Choose branch **`dev`**, database `neondb`, and turn **connection pooling off**.
+1. Note the host (`ep-....us-east-1.aws.neon.tech`), the user, and the password.
 
 ## 2. Create your `.env`
 

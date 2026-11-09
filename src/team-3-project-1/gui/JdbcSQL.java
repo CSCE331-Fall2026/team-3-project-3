@@ -18,8 +18,7 @@ public class JdbcSQL {
    */
   public static void openConnection(DbSetup credentials) {
     try {
-      conn = DriverManager.getConnection(credentials.URL,
-        credentials.USER, credentials.PASSWORD);
+      conn = DriverManager.getConnection(credentials.URL, credentials.USER, credentials.PASSWORD);
     } catch (Exception e) {
       e.printStackTrace();
       System.err.println(e.getClass().getName() + ": " + e.getMessage());

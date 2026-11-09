@@ -6,7 +6,7 @@
 using namespace std;
 
 /** Reads generator arguments and writes the generated SQL to standard output. */
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
     if (argc < 4) {
         cerr << "Usage: " << argv[0] << " MenuItems.csv Inventory.csv Recipes.csv\n";
         return 1;
@@ -22,11 +22,11 @@ int main(int argc, char **argv) {
     map<string, int> menuNameToId;
     map<string, int> inventoryNameToId;
 
-    for (const auto &item : menu) {
+    for (const auto& item : menu) {
         menuNameToId[item.name] = item.id;
     }
 
-    for (const auto &item : inventory) {
+    for (const auto& item : inventory) {
         inventoryNameToId[item.name] = item.id;
     }
     vector<MenuItemInventoryRow> recipes = loadRecipes(argv[3], menuNameToId, inventoryNameToId);

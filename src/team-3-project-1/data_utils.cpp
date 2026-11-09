@@ -8,13 +8,13 @@ using namespace std;
 namespace {
 
 /** Reports invalid CSV input and stops generation. */
-[[noreturn]] void invalidCsv(const string &path, const string &message) {
+[[noreturn]] void invalidCsv(const string& path, const string& message) {
     cerr << "Invalid CSV " << path << ": " << message << "\n";
     exit(1);
 }
 
 /** Parses a finite, nonnegative number or reports invalid CSV input. */
-double nonnegativeNumber(const string &value, const string &path) {
+double nonnegativeNumber(const string& value, const string& path) {
     try {
         size_t end;
         double number = stod(value, &end);
@@ -23,23 +23,23 @@ double nonnegativeNumber(const string &value, const string &path) {
         if (end != value.size() || !isfinite(number) || number < 0)
             invalidCsv(path, "invalid non-negative number: " + value);
         return number;
-    } catch (const exception &) {
+    } catch (const exception&) {
         invalidCsv(path, "invalid number: " + value);
     }
 }
 
 /** Parses a whole nonnegative number within the inventory integer range. */
-int nonnegativeInteger(const string &value, const string &path) {
+int nonnegativeInteger(const string& value, const string& path) {
     double number = nonnegativeNumber(value, path);
     // InventoryItem currently stores whole units; never silently truncate fractions.
     if (number > numeric_limits<int>::max() || floor(number) != number)
         invalidCsv(path, "expected a whole number: " + value);
     return static_cast<int>(number);
 }
-} // namespace
+}  // namespace
 
 /** Removes a matching pair of surrounding double quotes. */
-string trimQuotes(const string &s) {
+string trimQuotes(const string& s) {
     if (s.size() >= 2 && s.front() == '"' && s.back() == '"') {
         return s.substr(1, s.size() - 2);
     }
@@ -48,7 +48,7 @@ string trimQuotes(const string &s) {
 }
 
 /** Splits a CSV row while preserving commas inside quoted fields. */
-vector<string> splitCsvLine(const string &line) {
+vector<string> splitCsvLine(const string& line) {
     vector<string> out;
     string cur;
     bool inQuotes = false;
@@ -70,7 +70,7 @@ vector<string> splitCsvLine(const string &line) {
 }
 
 /** Escapes single quotes for SQL string literals. */
-string sqlEscape(const string &s) {
+string sqlEscape(const string& s) {
     string out;
 
     for (char c : s) {
@@ -84,7 +84,7 @@ string sqlEscape(const string &s) {
 }
 
 /** Returns the number of entree selections included in a meal. */
-int mealEntreeCount(const string &name) {
+int mealEntreeCount(const string& name) {
     if (name == "BOWL")
         return 1;
     if (name == "PLATE")
@@ -95,10 +95,10 @@ int mealEntreeCount(const string &name) {
 }
 
 /** Maps a menu name to its category or marks an excluded component. */
-string classifyItem(const string &originalName) {
+string classifyItem(const string& originalName) {
     string name = originalName;
 
-    for (char &c : name) {
+    for (char& c : name) {
         c = toupper((unsigned char)c);
     }
 
@@ -129,17 +129,17 @@ string classifyItem(const string &originalName) {
     if (name.find("HI-C") != string::npos || name.find("COCA-COLA") != string::npos ||
         name.find("COKE") != string::npos || name.find("SPRITE") != string::npos ||
         name.find("FANTA") != string::npos || name.find("DR PEPPER") != string::npos ||
-        name.find("ROOT BEER") != string::npos || (" " + name + " ").find(" TEA ") != string::npos ||
-        name.find("LEMONADE") != string::npos || name.find("POWERADE") != string::npos ||
-        name.find("GINGER ALE") != string::npos || name.find("VITAMINWATER") != string::npos ||
-        name.find("REFRESHER") != string::npos)
+        name.find("ROOT BEER") != string::npos ||
+        (" " + name + " ").find(" TEA ") != string::npos || name.find("LEMONADE") != string::npos ||
+        name.find("POWERADE") != string::npos || name.find("GINGER ALE") != string::npos ||
+        name.find("VITAMINWATER") != string::npos || name.find("REFRESHER") != string::npos)
         return "Drinks";
 
     return "Entrees";
 }
 
 /** Loads and validates inventory records from a CSV file. */
-vector<InventoryItem> loadInventory(const string &path) {
+vector<InventoryItem> loadInventory(const string& path) {
     ifstream f(path);
 
     if (!f) {
@@ -181,7 +181,7 @@ vector<InventoryItem> loadInventory(const string &path) {
 }
 
 /** Loads and validates menu records, assigning IDs and categories. */
-vector<MenuItem> loadMenu(const string &path) {
+vector<MenuItem> loadMenu(const string& path) {
     ifstream f(path);
 
     if (!f) {
@@ -229,8 +229,8 @@ vector<MenuItem> loadMenu(const string &path) {
 }
 
 /** Loads recipes and resolves ingredient and menu names to IDs. */
-vector<MenuItemInventoryRow> loadRecipes(const string &path, const map<string, int> &menuNameToId,
-    const map<string, int> &inventoryNameToId) {
+vector<MenuItemInventoryRow> loadRecipes(const string& path, const map<string, int>& menuNameToId,
+                                         const map<string, int>& inventoryNameToId) {
     ifstream f(path);
 
     if (!f) {
@@ -286,7 +286,7 @@ vector<MenuItemInventoryRow> loadRecipes(const string &path, const map<string, i
 }
 
 /** Formats a calendar date as an ISO date string. */
-string formatDate(const tm &date) {
+string formatDate(const tm& date) {
     char buffer[20];
 
     strftime(buffer, sizeof(buffer), "%Y-%m-%d", &date);

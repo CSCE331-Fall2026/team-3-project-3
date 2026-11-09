@@ -42,32 +42,32 @@ struct Shipment {
 };
 
 /** Removes a matching pair of surrounding double quotes. */
-string trimQuotes(const string &s);
+string trimQuotes(const string& s);
 
 /** Splits a CSV row while preserving commas inside quoted fields. */
-vector<string> splitCsvLine(const string &line);
+vector<string> splitCsvLine(const string& line);
 
 /** Escapes single quotes for SQL string literals. */
-string sqlEscape(const string &s);
+string sqlEscape(const string& s);
 
 /** Returns the number of entree selections included in a meal. */
-int mealEntreeCount(const string &name);
+int mealEntreeCount(const string& name);
 
 /** Maps a menu name to its category or marks an excluded component. */
-string classifyItem(const string &originalName);
+string classifyItem(const string& originalName);
 
 /** Loads and validates inventory records from a CSV file. */
-vector<InventoryItem> loadInventory(const string &path);
+vector<InventoryItem> loadInventory(const string& path);
 
 /** Loads and validates menu records, assigning IDs and categories. */
-vector<MenuItem> loadMenu(const string &path);
+vector<MenuItem> loadMenu(const string& path);
 
 /** Loads recipes and resolves ingredient and menu names to IDs. */
-vector<MenuItemInventoryRow> loadRecipes(const string &path, const map<string, int> &menuNameToId,
-    const map<string, int> &inventoryNameToId);
+vector<MenuItemInventoryRow> loadRecipes(const string& path, const map<string, int>& menuNameToId,
+                                         const map<string, int>& inventoryNameToId);
 
 /** Formats a calendar date as an ISO date string. */
-string formatDate(const tm &date);
+string formatDate(const tm& date);
 
 /** Advances and normalizes a calendar date by the requested number of days. */
 tm addDays(tm date, int days);

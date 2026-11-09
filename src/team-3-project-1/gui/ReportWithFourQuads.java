@@ -108,14 +108,13 @@ public class ReportWithFourQuads {
     header.add(status, BorderLayout.SOUTH);
     q.add(header, BorderLayout.NORTH);
 
-    DefaultTableModel tableModel =
-      new DefaultTableModel(new String[] {"Item", "Qty Sold", "Revenue", "Est. Profit", "Margin"},
-        0) {
-        /** Returns whether this table cell permits editing. */
-        public boolean isCellEditable(int row, int column) {
-          return false;
-        }
-      };
+    DefaultTableModel tableModel = new DefaultTableModel(
+      new String[] {"Item", "Qty Sold", "Revenue", "Est. Profit", "Margin"}, 0) {
+      /** Returns whether this table cell permits editing. */
+      public boolean isCellEditable(int row, int column) {
+        return false;
+      }
+    };
     q.add(PandaTheme.scroll(new JTable(tableModel)), BorderLayout.CENTER);
 
     Runnable refresh = () -> {
@@ -166,8 +165,7 @@ public class ReportWithFourQuads {
             int qty = rs.getInt("QtySold");
             double revenue = rs.getDouble("Revenue");
             double profit = revenue - rs.getDouble("EstCost");
-            String margin = revenue > 0
-              ? String.format("%.1f%%", 100.0 * profit / revenue) : "--";
+            String margin = revenue > 0 ? String.format("%.1f%%", 100.0 * profit / revenue) : "--";
             tableModel.addRow(new Object[] {rs.getString("MenuItemName"), qty,
               String.format("$%.2f", revenue), String.format("$%.2f", profit), margin});
             totalQty += qty;
@@ -181,9 +179,9 @@ public class ReportWithFourQuads {
         return;
       }
 
-      status.setText(String.format(
-        "%d items (including meal selections), $%.2f revenue, $%.2f est. profit",
-        totalQty, totalRevenue, totalProfit));
+      status.setText(
+        String.format("%d items (including meal selections), $%.2f revenue, $%.2f est. profit",
+          totalQty, totalRevenue, totalProfit));
     };
 
     runButton.addActionListener(e -> refresh.run());
@@ -216,8 +214,8 @@ public class ReportWithFourQuads {
       java.util.Date.from(today.minusDays(6).atStartOfDay(ZoneId.systemDefault()).toInstant()),
       null, null, java.util.Calendar.DAY_OF_MONTH));
     JSpinner endSpinner = new JSpinner(new SpinnerDateModel(
-      java.util.Date.from(today.atStartOfDay(ZoneId.systemDefault()).toInstant()), null,
-      null, java.util.Calendar.DAY_OF_MONTH));
+      java.util.Date.from(today.atStartOfDay(ZoneId.systemDefault()).toInstant()), null, null,
+      java.util.Calendar.DAY_OF_MONTH));
     startSpinner.setEditor(new JSpinner.DateEditor(startSpinner, "yyyy-MM-dd"));
     endSpinner.setEditor(new JSpinner.DateEditor(endSpinner, "yyyy-MM-dd"));
 
@@ -239,14 +237,13 @@ public class ReportWithFourQuads {
     header.add(status, BorderLayout.SOUTH);
     q.add(header, BorderLayout.NORTH);
 
-    DefaultTableModel tableModel =
-      new DefaultTableModel(new String[] {"Date", "Revenue", "Est. Cost", "Est. Profit", "Margin"},
-        0) {
-        /** Returns whether this table cell permits editing. */
-        public boolean isCellEditable(int row, int column) {
-          return false;
-        }
-      };
+    DefaultTableModel tableModel = new DefaultTableModel(
+      new String[] {"Date", "Revenue", "Est. Cost", "Est. Profit", "Margin"}, 0) {
+      /** Returns whether this table cell permits editing. */
+      public boolean isCellEditable(int row, int column) {
+        return false;
+      }
+    };
     q.add(PandaTheme.scroll(new JTable(tableModel)), BorderLayout.CENTER);
 
     Runnable refresh = () -> {
@@ -266,23 +263,22 @@ public class ReportWithFourQuads {
 
       // revenue[0] and cost[1] per day
       java.util.TreeMap<LocalDate, double[]> days = new java.util.TreeMap<LocalDate, double[]>();
-      try (PreparedStatement ps = conn.prepareStatement(
-             "SELECT OrderDate AS day, SUM(Total) AS revenue "
-             + "FROM Orders WHERE OrderDate >= ? AND OrderDate <= ? "
-             + "GROUP BY OrderDate ORDER BY day")) {
+      try (PreparedStatement ps =
+             conn.prepareStatement("SELECT OrderDate AS day, SUM(Total) AS revenue "
+               + "FROM Orders WHERE OrderDate >= ? AND OrderDate <= ? "
+               + "GROUP BY OrderDate ORDER BY day")) {
         ps.setDate(1, java.sql.Date.valueOf(start));
         ps.setDate(2, java.sql.Date.valueOf(end));
         try (ResultSet rs = ps.executeQuery()) {
           while (rs.next()) {
-            double[] sums = days.computeIfAbsent(rs.getDate("day").toLocalDate(),
-              d -> new double[2]);
+            double[] sums =
+              days.computeIfAbsent(rs.getDate("day").toLocalDate(), d -> new double[2]);
             sums[0] = rs.getDouble("revenue");
           }
         }
 
         // Meal selections consume their own recipes, scaled by the meals ordered.
-        try (PreparedStatement costPs = conn.prepareStatement(
-               "SELECT o.OrderDate AS day, "
+        try (PreparedStatement costPs = conn.prepareStatement("SELECT o.OrderDate AS day, "
                + "       SUM(oi.Qty * mii.QuantityRequired * i.UnitCost) AS cost "
                + "FROM Orders o "
                + "JOIN (SELECT OrderID, MenuItemID, Qty FROM OrderItem "
@@ -298,8 +294,8 @@ public class ReportWithFourQuads {
           costPs.setDate(2, java.sql.Date.valueOf(end));
           try (ResultSet rs = costPs.executeQuery()) {
             while (rs.next()) {
-              double[] sums = days.computeIfAbsent(rs.getDate("day").toLocalDate(),
-                d -> new double[2]);
+              double[] sums =
+                days.computeIfAbsent(rs.getDate("day").toLocalDate(), d -> new double[2]);
               sums[1] = rs.getDouble("cost");
             }
           }
@@ -323,8 +319,8 @@ public class ReportWithFourQuads {
         totalProfit += profit;
       }
 
-      status.setText(String.format("%d days, $%.2f revenue, $%.2f estimated profit",
-        days.size(), totalRevenue, totalProfit));
+      status.setText(String.format(
+        "%d days, $%.2f revenue, $%.2f estimated profit", days.size(), totalRevenue, totalProfit));
     };
 
     runButton.addActionListener(e -> refresh.run());
@@ -525,10 +521,10 @@ public class ReportWithFourQuads {
       new CompoundBorder(new LineBorder(PandaTheme.GRID, 1), new EmptyBorder(12, 12, 12, 12)));
     q.add(PandaTheme.label("Notes", PandaTheme.BOLD, PandaTheme.MUTED), BorderLayout.NORTH);
     JLabel notes = PandaTheme.label("<html>Every report refreshes with its Run button."
-      + "<br><br>Restock lists active items at or below their minimum threshold."
-      + "<br><br>Profit margin uses the estimated ingredient unit costs in"
-      + " Inventory.UnitCost (see migrations/001_inventory_unit_costs.sql), so treat it"
-      + " as an estimate until real costs are entered.</html>",
+        + "<br><br>Restock lists active items at or below their minimum threshold."
+        + "<br><br>Profit margin uses the estimated ingredient unit costs in"
+        + " Inventory.UnitCost (see migrations/001_inventory_unit_costs.sql), so treat it"
+        + " as an estimate until real costs are entered.</html>",
       PandaTheme.BODY, PandaTheme.MUTED);
     notes.setVerticalAlignment(SwingConstants.TOP);
     q.add(notes, BorderLayout.CENTER);

@@ -8,14 +8,14 @@ using namespace std;
 using RandomEngine = std::mt19937_64;
 
 /** Advances the Ornstein-Uhlenbeck process used for sales intensity. */
-double ouStep(RandomEngine &rng, double x, double theta, double mu, double sigma, double dt) {
+double ouStep(RandomEngine& rng, double x, double theta, double mu, double sigma, double dt) {
     normal_distribution<double> nd(0.0, 1.0);
     double dW = nd(rng) * sqrt(dt);
     return x + theta * (mu - x) * dt + sigma * dW;
 }
 
 /** Chooses a random menu index from a category, or returns -1 if empty. */
-int sampleCategory(RandomEngine &rng, const vector<int> &items) {
+int sampleCategory(RandomEngine& rng, const vector<int>& items) {
     if (items.empty()) {
         return -1;
     }
@@ -24,7 +24,7 @@ int sampleCategory(RandomEngine &rng, const vector<int> &items) {
 }
 
 /** Combines the shipment date and daily sequence into an identifier. */
-long long generateShipmentId(const tm &date, int sequence) {
+long long generateShipmentId(const tm& date, int sequence) {
     long long year = date.tm_year + 1900;
     long long month = date.tm_mon + 1;
     long long day = date.tm_mday;
@@ -35,7 +35,7 @@ long long generateShipmentId(const tm &date, int sequence) {
 }
 
 /** Sums the remaining quantity in an ingredient's shipment lots. */
-double calculateInventoryQuantity(int inventoryId, const map<int, deque<Shipment>> &shipments) {
+double calculateInventoryQuantity(int inventoryId, const map<int, deque<Shipment>>& shipments) {
     auto it = shipments.find(inventoryId);
 
     if (it == shipments.end()) {
@@ -44,7 +44,7 @@ double calculateInventoryQuantity(int inventoryId, const map<int, deque<Shipment
 
     double total = 0.0;
 
-    for (const Shipment &shipment : it->second) {
+    for (const Shipment& shipment : it->second) {
         total += shipment.quantity;
     }
 
@@ -52,8 +52,8 @@ double calculateInventoryQuantity(int inventoryId, const map<int, deque<Shipment
 }
 
 /** Sums starting inventory and remaining shipment quantities. */
-double getTotalInventory(int inventoryId, const map<int, double> &baseInventory,
-    const map<int, deque<Shipment>> &shipments) {
+double getTotalInventory(int inventoryId, const map<int, double>& baseInventory,
+                         const map<int, deque<Shipment>>& shipments) {
     double total = 0.0;
 
     auto baseIt = baseInventory.find(inventoryId);
@@ -68,7 +68,7 @@ double getTotalInventory(int inventoryId, const map<int, double> &baseInventory,
 }
 
 /** Returns the stock needed to reach four times the starting quantity. */
-double calculateReorderQuantity(const InventoryItem &item, double currentQuantity) {
+double calculateReorderQuantity(const InventoryItem& item, double currentQuantity) {
     double targetQuantity = item.quantity * 4;
 
     if (currentQuantity >= targetQuantity) {
@@ -79,7 +79,7 @@ double calculateReorderQuantity(const InventoryItem &item, double currentQuantit
 }
 
 /** Samples a positive wholesale unit price for an ingredient. */
-double generateWholesalePrice(RandomEngine &rng, const InventoryItem &item) {
+double generateWholesalePrice(RandomEngine& rng, const InventoryItem& item) {
     double basePrice;
 
     if (item.unit == "lbs") {
@@ -102,8 +102,8 @@ double generateWholesalePrice(RandomEngine &rng, const InventoryItem &item) {
 }
 
 /** Creates a shipment with its price, receipt date, and expiration date. */
-Shipment createShipment(const InventoryItem &item, double quantity, const tm &receivedDate,
-    int sequence, RandomEngine &rng) {
+Shipment createShipment(const InventoryItem& item, double quantity, const tm& receivedDate,
+                        int sequence, RandomEngine& rng) {
     Shipment shipment;
 
     shipment.shipmentId = generateShipmentId(receivedDate, sequence);
@@ -124,7 +124,7 @@ Shipment createShipment(const InventoryItem &item, double quantity, const tm &re
 }
 
 /** Writes an INSERT statement for a shipment. */
-void printShipmentInsert(const Shipment &shipment) {
+void printShipmentInsert(const Shipment& shipment) {
     cout << "INSERT INTO InventoryItem "
             "(ShipmentID, InventoryID, WholesalePrice, Quantity, "
             "ReceivedDate, ExpirationDate) VALUES (";
@@ -135,7 +135,7 @@ void printShipmentInsert(const Shipment &shipment) {
 }
 
 /** Writes an UPDATE statement for a shipment's remaining quantity. */
-void printShipmentUpdate(const Shipment &shipment) {
+void printShipmentUpdate(const Shipment& shipment) {
     cout << "UPDATE InventoryItem "
             "SET Quantity = "
          << fixed << setprecision(3) << shipment.quantity
@@ -158,8 +158,8 @@ void printInventoryUpdate(int inventoryId, double quantity) {
 }
 
 /** Consumes starting stock, then shipment lots in receipt order. */
-bool consumeInventoryFifo(int inventoryId, double amount, map<int, double> &baseInventory,
-    map<int, deque<Shipment>> &shipments) {
+bool consumeInventoryFifo(int inventoryId, double amount, map<int, double>& baseInventory,
+                          map<int, deque<Shipment>>& shipments) {
     double available = getTotalInventory(inventoryId, baseInventory, shipments);
 
     if (available < amount) {
@@ -170,7 +170,7 @@ bool consumeInventoryFifo(int inventoryId, double amount, map<int, double> &base
     }
 
     // Consume original starting inventory first
-    double &baseQty = baseInventory[inventoryId];
+    double& baseQty = baseInventory[inventoryId];
 
     if (baseQty > 0) {
         double used = min(baseQty, amount);
@@ -180,10 +180,10 @@ bool consumeInventoryFifo(int inventoryId, double amount, map<int, double> &base
     }
 
     // Then consume Sunday shipment lots FIFO
-    auto &queue = shipments[inventoryId];
+    auto& queue = shipments[inventoryId];
 
     while (amount > 0.000001 && !queue.empty()) {
-        Shipment &oldest = queue.front();
+        Shipment& oldest = queue.front();
 
         if (oldest.quantity <= amount) {
             amount -= oldest.quantity;
@@ -199,16 +199,16 @@ bool consumeInventoryFifo(int inventoryId, double amount, map<int, double> &base
 
 /** Checks a menu recipe and consumes the required ingredient quantities. */
 bool consumeMenuItem(int menuItemId, int qty,
-    const map<int, vector<MenuItemInventoryRow>> &recipeMap, map<int, double> &baseInventory,
-    map<int, deque<Shipment>> &shipments) {
+                     const map<int, vector<MenuItemInventoryRow>>& recipeMap,
+                     map<int, double>& baseInventory, map<int, deque<Shipment>>& shipments) {
     auto it = recipeMap.find(menuItemId);
 
     if (it == recipeMap.end()) {
-        return true; // Items without a recipe consume no inventory.
+        return true;  // Items without a recipe consume no inventory.
     }
 
     // First check that every ingredient is available
-    for (const auto &ingredient : it->second) {
+    for (const auto& ingredient : it->second) {
         double amount = ingredient.quantityRequired * qty;
 
         double available = getTotalInventory(ingredient.inventoryId, baseInventory, shipments);
@@ -222,7 +222,7 @@ bool consumeMenuItem(int menuItemId, int qty,
     }
 
     // Everything is available, now actually consume it
-    for (const auto &ingredient : it->second) {
+    for (const auto& ingredient : it->second) {
         double amount = ingredient.quantityRequired * qty;
 
         consumeInventoryFifo(ingredient.inventoryId, amount, baseInventory, shipments);
@@ -232,21 +232,21 @@ bool consumeMenuItem(int menuItemId, int qty,
 }
 
 /** Appends a shipment to its ingredient's queue. */
-void addShipment(const Shipment &shipment, map<int, deque<Shipment>> &shipments) {
+void addShipment(const Shipment& shipment, map<int, deque<Shipment>>& shipments) {
     shipments[shipment.inventoryId].push_back(shipment);
 }
 
 /** Adds Sunday shipments for ingredients below their target quantities. */
-void restockInventory(const tm &day, const vector<InventoryItem> &inventory,
-    const map<int, double> &baseInventory, map<int, deque<Shipment>> &shipments,
-    RandomEngine &rng) {
+void restockInventory(const tm& day, const vector<InventoryItem>& inventory,
+                      const map<int, double>& baseInventory, map<int, deque<Shipment>>& shipments,
+                      RandomEngine& rng) {
     if (day.tm_wday != 0) {
         return;
     }
 
     int sequence = 1;
 
-    for (const InventoryItem &item : inventory) {
+    for (const InventoryItem& item : inventory) {
         double current = getTotalInventory(item.id, baseInventory, shipments);
 
         double quantityToOrder = calculateReorderQuantity(item, current);
@@ -262,10 +262,10 @@ void restockInventory(const tm &day, const vector<InventoryItem> &inventory,
 }
 
 /** Groups ingredient recipe rows by menu item identifier. */
-map<int, vector<MenuItemInventoryRow>> buildRecipeMap(const vector<MenuItemInventoryRow> &recipes) {
+map<int, vector<MenuItemInventoryRow>> buildRecipeMap(const vector<MenuItemInventoryRow>& recipes) {
     map<int, vector<MenuItemInventoryRow>> recipeMap;
 
-    for (const auto &row : recipes) {
+    for (const auto& row : recipes) {
         recipeMap[row.menuItemId].push_back(row);
     }
 
@@ -273,8 +273,9 @@ map<int, vector<MenuItemInventoryRow>> buildRecipeMap(const vector<MenuItemInven
 }
 
 /** Writes final ingredient quantities as a batched UPDATE statement. */
-void printFinalInventoryUpdates(const vector<InventoryItem> &inventory,
-    const map<int, double> &baseInventory, const map<int, deque<Shipment>> &shipments) {
+void printFinalInventoryUpdates(const vector<InventoryItem>& inventory,
+                                const map<int, double>& baseInventory,
+                                const map<int, deque<Shipment>>& shipments) {
     cout << "UPDATE Inventory AS i "
             "SET Quantity = v.Quantity "
             "FROM (VALUES\n";
@@ -295,20 +296,20 @@ void printFinalInventoryUpdates(const vector<InventoryItem> &inventory,
 }
 
 /** Writes remaining quantities for all shipment lots. */
-void printFinalShipmentUpdates(const map<int, deque<Shipment>> &shipments) {
-    for (const auto &entry : shipments) {
-        for (const Shipment &shipment : entry.second) {
+void printFinalShipmentUpdates(const map<int, deque<Shipment>>& shipments) {
+    for (const auto& entry : shipments) {
+        for (const Shipment& shipment : entry.second) {
             printShipmentUpdate(shipment);
         }
     }
 }
 
 /** Writes the remaining shipment lots as a batched INSERT statement. */
-void printFinalShipments(const map<int, deque<Shipment>> &shipments) {
+void printFinalShipments(const map<int, deque<Shipment>>& shipments) {
     vector<Shipment> remaining;
 
-    for (const auto &entry : shipments) {
-        for (const Shipment &shipment : entry.second) {
+    for (const auto& entry : shipments) {
+        for (const Shipment& shipment : entry.second) {
             remaining.push_back(shipment);
         }
     }
@@ -322,7 +323,7 @@ void printFinalShipments(const map<int, deque<Shipment>> &shipments) {
             "ReceivedDate, ExpirationDate) VALUES\n";
 
     for (size_t i = 0; i < remaining.size(); ++i) {
-        const Shipment &shipment = remaining[i];
+        const Shipment& shipment = remaining[i];
 
         cout << "(" << shipment.shipmentId << "," << shipment.inventoryId << "," << fixed
              << setprecision(2) << shipment.wholesalePrice << "," << fixed << setprecision(3)
@@ -338,7 +339,7 @@ void printFinalShipments(const map<int, deque<Shipment>> &shipments) {
 }
 
 /** Reads generator arguments and writes the generated SQL to standard output. */
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
 
@@ -373,10 +374,10 @@ int main(int argc, char **argv) {
     map<string, int> menuNameToId;
     map<string, int> inventoryNameToId;
 
-    for (const auto &item : menu)
+    for (const auto& item : menu)
         menuNameToId[item.name] = item.id;
 
-    for (const auto &item : inventory)
+    for (const auto& item : inventory)
         inventoryNameToId[item.name] = item.id;
 
     auto recipes = loadRecipes(recipePath, menuNameToId, inventoryNameToId);
@@ -386,7 +387,7 @@ int main(int argc, char **argv) {
     map<int, deque<Shipment>> shipments;
     map<int, double> baseInventory;
 
-    for (const auto &item : inventory) {
+    for (const auto& item : inventory) {
         baseInventory[item.id] = item.quantity;
     }
 
@@ -416,19 +417,19 @@ int main(int argc, char **argv) {
     }
 
     // Simulation parameters
-    double baseLambdaPerMin = 0.2; // baseline orders per minute (adjust to scale)
+    double baseLambdaPerMin = 0.2;  // baseline orders per minute (adjust to scale)
     // OU intensity parameters (minute units: dt = 1)
-    double theta = 0.05; // speed of reversion
-    double mu = 0.0;     // we'll use multiplicative noise around 0 (log-space)
-    double sigma = 0.3;  // volatility of log-intensity
+    double theta = 0.05;  // speed of reversion
+    double mu = 0.0;      // we'll use multiplicative noise around 0 (log-space)
+    double sigma = 0.3;   // volatility of log-intensity
     // diurnal hourly multipliers (24 entries) - lunch and dinner peaks
     vector<double> hourMult(24, 0.5);
     for (int h = 6; h <= 9; ++h)
-        hourMult[h] = 0.6; // breakfast light
+        hourMult[h] = 0.6;  // breakfast light
     for (int h = 11; h <= 13; ++h)
-        hourMult[h] = 1.6; // lunch peak
+        hourMult[h] = 1.6;  // lunch peak
     for (int h = 16; h <= 19; ++h)
-        hourMult[h] = 1.8; // dinner peak
+        hourMult[h] = 1.8;  // dinner peak
     for (int h = 20; h <= 22; ++h)
         hourMult[h] = 1.0;
     // weekly multiplier: peak day gets boost
@@ -436,10 +437,10 @@ int main(int argc, char **argv) {
     double otherDayMultiplier = 1.0;
 
     // operating hours
-    int openH = 10, closeH = 22; // 10:00 to 22:00
+    int openH = 10, closeH = 22;  // 10:00 to 22:00
 
     // SQL generation bookkeeping
-    long long orderId = 1000000; // start high to avoid collisions
+    long long orderId = 1000000;  // start high to avoid collisions
     long long orderItemId = 2000000;
 
     // get today's date as end date
@@ -447,9 +448,9 @@ int main(int argc, char **argv) {
     tm tmNow = *localtime(&tnow);
     // simulate previous 'days' days ending yesterday (so neat)
     tmNow.tm_mday -= 1;
-    mktime(&tmNow); // normalize
+    mktime(&tmNow);  // normalize
 
-    tm startDay = tmNow; // go from first day to now
+    tm startDay = tmNow;  // go from first day to now
     startDay.tm_mday -= days - 1;
     mktime(&startDay);
     // For each simulated day
@@ -458,7 +459,7 @@ int main(int argc, char **argv) {
         tm day = startDay;
         day.tm_mday += d;
         mktime(&day);
-        int wday = day.tm_wday; // 0=Sun..6=Sat
+        int wday = day.tm_wday;  // 0=Sun..6=Sat
         double weeklyMult = (wday == peakDay) ? peakMultiplier : otherDayMultiplier;
         // check for resock
 
@@ -545,8 +546,8 @@ int main(int argc, char **argv) {
                     }
                     map<int, int> itemCounts;
 
-                    for (int idx : chosenIdx) { // turns multiple orders of same entree into one
-                                                // menu item with quantity x
+                    for (int idx : chosenIdx) {  // turns multiple orders of same entree into one
+                                                 // menu item with quantity x
                         itemCounts[idx]++;
                     }
                     if (itemCounts.empty())
@@ -556,18 +557,18 @@ int main(int argc, char **argv) {
                     // menu items can share ingredients, so per-item checks are insufficient.
                     map<int, double> required;
                     map<int, int> consumedCounts = itemCounts;
-                    for (const auto &entry : selectionCounts)
+                    for (const auto& entry : selectionCounts)
                         consumedCounts[entry.first] += entry.second;
-                    for (const auto &entry : consumedCounts) {
+                    for (const auto& entry : consumedCounts) {
                         auto recipe = recipeMap.find(menu[entry.first].id);
                         if (recipe == recipeMap.end())
-                            continue; // unmapped items use no stock
-                        for (const auto &ingredient : recipe->second)
+                            continue;  // unmapped items use no stock
+                        for (const auto& ingredient : recipe->second)
                             required[ingredient.inventoryId] +=
                                 ingredient.quantityRequired * entry.second;
                     }
                     bool available = true;
-                    for (const auto &ingredient : required) {
+                    for (const auto& ingredient : required) {
                         if (getTotalInventory(ingredient.first, baseInventory, shipments) <
                             ingredient.second) {
                             available = false;
@@ -576,9 +577,9 @@ int main(int argc, char **argv) {
                     }
                     if (!available)
                         continue;
-                    for (const auto &ingredient : required) {
-                        if (!consumeInventoryFifo(
-                                ingredient.first, ingredient.second, baseInventory, shipments)) {
+                    for (const auto& ingredient : required) {
+                        if (!consumeInventoryFifo(ingredient.first, ingredient.second,
+                                                  baseInventory, shipments)) {
                             cerr << "Failed to consume validated order inventory\n";
                             return 1;
                         }
@@ -586,13 +587,13 @@ int main(int argc, char **argv) {
 
                     // Meal components are included in the meal price; match cashier sales tax.
                     double total = 0.0;
-                    for (const auto &entry : itemCounts)
+                    for (const auto& entry : itemCounts)
                         total += menu[entry.first].price * entry.second;
                     total *= 1.0825;
                     // format date/time
                     char bufDate[32], bufTime[32];
                     snprintf(bufDate, sizeof(bufDate), "%04d-%02d-%02d", day.tm_year + 1900,
-                        day.tm_mon + 1, day.tm_mday);
+                             day.tm_mon + 1, day.tm_mday);
                     snprintf(bufTime, sizeof(bufTime), "%02d:%02d:%02d", h, minute, sec);
 
                     // create Order and OrderItem inserts as strings
@@ -603,14 +604,14 @@ int main(int argc, char **argv) {
                     ordersBatch.push_back(oorder.str());
 
                     // Batch item rows after their parent order rows.
-                    for (auto &entry : itemCounts) {
+                    for (auto& entry : itemCounts) {
                         int idx = entry.first;
                         int q = entry.second;
 
                         int mid = menu[idx].id;
 
                         if (idx == mealIdx) {
-                            for (const auto &selection : selectionCounts) {
+                            for (const auto& selection : selectionCounts) {
                                 ostringstream row;
                                 row << "(" << orderItemId << "," << menu[selection.first].id << ","
                                     << selection.second << ")";
@@ -625,7 +626,7 @@ int main(int argc, char **argv) {
                     }
 
                     orderId++;
-                } // arrivals
+                }  // arrivals
                 // flush batches every so often
                 if (!ordersBatch.empty() && ordersBatch.size() >= 500) {
                     cout << "INSERT INTO Orders (OrderID, OrderDate, OrderTime, Total) VALUES\n";
@@ -653,8 +654,8 @@ int main(int argc, char **argv) {
                     ordersBatch.clear();
                     orderItemsBatch.clear();
                 }
-            } // minutes
-        } // hours
+            }  // minutes
+        }  // hours
         // flush remaining orders for day
         if (!ordersBatch.empty()) {
             cout << "INSERT INTO Orders (OrderID, OrderDate, OrderTime, Total) VALUES\n";
@@ -679,7 +680,7 @@ int main(int argc, char **argv) {
             ordersBatch.clear();
             orderItemsBatch.clear();
         }
-    } // days
+    }  // days
 
     printFinalShipments(shipments);
 

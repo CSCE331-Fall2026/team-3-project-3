@@ -5,25 +5,39 @@ import random
 
 CUSTOMER_COUNT = 10
 FIRST_NAMES = (
-    "Avery", "Cameron", "Drew", "Elliot", "Harper",
-    "Jamie", "Jordan", "Kai", "Morgan", "Riley",
+    "Avery",
+    "Cameron",
+    "Drew",
+    "Elliot",
+    "Harper",
+    "Jamie",
+    "Jordan",
+    "Kai",
+    "Morgan",
+    "Riley",
 )
 LAST_NAMES = (
-    "Bennett", "Brooks", "Carter", "Diaz", "Ellis",
-    "Foster", "Hayes", "Kim", "Morgan", "Reed",
+    "Bennett",
+    "Brooks",
+    "Carter",
+    "Diaz",
+    "Ellis",
+    "Foster",
+    "Hayes",
+    "Kim",
+    "Morgan",
+    "Reed",
 )
 
 
 def sql_string(value: str) -> str:
+    """Escape a value as a SQL string literal."""
     return "'" + value.replace("'", "''") + "'"
 
 
 def main() -> None:
-    names = [
-        f"{first} {last}"
-        for first in FIRST_NAMES
-        for last in LAST_NAMES
-    ]
+    """Print the generated customer SQL to standard output."""
+    names = [f"{first} {last}" for first in FIRST_NAMES for last in LAST_NAMES]
     random.shuffle(names)
 
     rows = []
@@ -31,8 +45,7 @@ def main() -> None:
         phone = f"202-555-{1000 + offset:04d}"
         points = random.randint(0, 5000)
         rows.append(
-            f"    ({offset}, {sql_string(phone)}, {points}, "
-            f"{sql_string(full_name)})"
+            f"    ({offset}, {sql_string(phone)}, {points}, {sql_string(full_name)})"
         )
 
     print(
@@ -40,9 +53,7 @@ def main() -> None:
         "WITH current_id AS (\n"
         "    SELECT COALESCE(MAX(customer_id), 0) AS max_id FROM customer\n"
         "), new_customers (customer_offset, phone, points, full_name) AS (\n"
-        "    VALUES\n"
-        + ",\n".join(rows)
-        + "\n)\n"
+        "    VALUES\n" + ",\n".join(rows) + "\n)\n"
         "INSERT INTO customer (customer_id, phone, points, full_name)\n"
         "SELECT current_id.max_id + new_customers.customer_offset,\n"
         "       new_customers.phone, new_customers.points, "

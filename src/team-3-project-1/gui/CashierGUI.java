@@ -83,8 +83,7 @@ public class CashierGUI {
    */
   static void openConnection(DbSetup credentials) {
     try {
-      conn = DriverManager.getConnection(credentials.URL,
-        credentials.USER, credentials.PASSWORD);
+      conn = DriverManager.getConnection(credentials.URL, credentials.USER, credentials.PASSWORD);
     } catch (Exception e) {
       e.printStackTrace();
       System.err.println(e.getClass().getName() + ": " + e.getMessage());
@@ -676,8 +675,8 @@ public class CashierGUI {
    */
   @SuppressWarnings("unchecked")
   Object[] duplicateLine(Object[] line) {
-    return new Object[] {line[0], line[1], 1, line[3],
-      new ArrayList<Integer>((List<Integer>) line[4])};
+    return new Object[] {
+      line[0], line[1], 1, line[3], new ArrayList<Integer>((List<Integer>) line[4])};
   }
 
   /**
@@ -720,9 +719,9 @@ public class CashierGUI {
     final String mealName;
     final int entreeCount;
     final double basePrice;
-    try (PreparedStatement ps = conn.prepareStatement(
-           "SELECT MenuItemName, EntreeCount, Price FROM MenuItem "
-           + "WHERE MenuItemID = ? AND Active = TRUE")) {
+    try (PreparedStatement ps =
+           conn.prepareStatement("SELECT MenuItemName, EntreeCount, Price FROM MenuItem "
+             + "WHERE MenuItemID = ? AND Active = TRUE")) {
       ps.setInt(1, mealId);
       try (ResultSet rs = ps.executeQuery()) {
         if (!rs.next())
@@ -780,11 +779,11 @@ public class CashierGUI {
             if (!extra)
               freeEntrees--;
           }
-          compModel.addElement(names.get(id)
-            + (extra ? String.format("   +$%.2f", prices.get(id)) : ""));
+          compModel.addElement(
+            names.get(id) + (extra ? String.format("   +$%.2f", prices.get(id)) : ""));
         }
-        priceLabel.setText(String.format("Meal price: $%.2f",
-          mealPrice(basePrice, entreeCount, edited, kinds, prices)));
+        priceLabel.setText(String.format(
+          "Meal price: $%.2f", mealPrice(basePrice, entreeCount, edited, kinds, prices)));
       }
     };
 
@@ -803,8 +802,8 @@ public class CashierGUI {
           if (kind.equals(kinds.get(id)))
             kept++;
         if (kept == 1) {
-          JOptionPane.showMessageDialog(dialog,
-            "A meal must keep at least one side and one entree.");
+          JOptionPane.showMessageDialog(
+            dialog, "A meal must keep at least one side and one entree.");
           return;
         }
         edited.remove(i);
@@ -859,8 +858,8 @@ public class CashierGUI {
           line[1] = oldPrice;
           selections.clear();
           selections.addAll(oldSelections);
-          JOptionPane.showMessageDialog(dialog, ex.getMessage(), "Cannot edit meal",
-            JOptionPane.ERROR_MESSAGE);
+          JOptionPane.showMessageDialog(
+            dialog, ex.getMessage(), "Cannot edit meal", JOptionPane.ERROR_MESSAGE);
           return;
         }
         refreshTicket();
@@ -965,7 +964,8 @@ public class CashierGUI {
                 required.getOrDefault(inventoryId, 0.0) + rs.getDouble(2) * (Integer) line[2]);
             }
             if (!hasRecipe)
-              throw new SQLException("A selected item has no inventory recipe (menu item " + id + ").");
+              throw new SQLException(
+                "A selected item has no inventory recipe (menu item " + id + ").");
           }
         }
       }
@@ -991,9 +991,9 @@ public class CashierGUI {
    * @throws SQLException if an ingredient is unavailable or cannot cover the demand
    */
   void deductInventory(Map<Integer, Double> required) throws SQLException {
-    try (PreparedStatement ps = conn.prepareStatement(
-           "UPDATE Inventory SET Quantity = Quantity - ? "
-           + "WHERE InventoryID = ? AND Active = TRUE AND Quantity >= ?")) {
+    try (
+      PreparedStatement ps = conn.prepareStatement("UPDATE Inventory SET Quantity = Quantity - ? "
+        + "WHERE InventoryID = ? AND Active = TRUE AND Quantity >= ?")) {
       for (Map.Entry<Integer, Double> entry : required.entrySet()) {
         ps.setDouble(1, entry.getValue());
         ps.setInt(2, entry.getKey());

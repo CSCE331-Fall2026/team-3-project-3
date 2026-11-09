@@ -3,8 +3,8 @@
 /* query 1 - 52 weeks of sales history */
 
 SELECT
-   'Week ' || EXTRACT(WEEK FROM OrderDate) ||
-   ' has ' || COUNT(*) || ' orders' AS Weeks_of_Sales_History
+    'Week ' || EXTRACT(WEEK FROM OrderDate) ||
+    ' has ' || COUNT(*) || ' orders' AS Weeks_of_Sales_History
 FROM Orders
 GROUP BY EXTRACT(WEEK FROM OrderDate)
 ORDER BY EXTRACT(WEEK FROM OrderDate);
@@ -17,7 +17,7 @@ SELECT
         WHEN EXTRACT(HOUR FROM OrderTime) > 12 THEN (EXTRACT(HOUR FROM OrderTime) - 12) || 'pm'
         ELSE EXTRACT(HOUR FROM OrderTime) || 'am'
     END ||
-    ' has ' || COUNT(*) || ' orders totaling $' || SUM(Total) AS Hourly_Sales
+     ' has ' || COUNT(*) || ' orders totaling $' || SUM(Total) AS Hourly_Sales
 FROM Orders
 GROUP BY EXTRACT(HOUR FROM OrderTime)
 ORDER BY EXTRACT(HOUR FROM OrderTime);
@@ -26,7 +26,7 @@ ORDER BY EXTRACT(HOUR FROM OrderTime);
 
 SELECT
     EXTRACT(DAY FROM OrderDate) || ' ' || TRIM(TO_CHAR(OrderDate, 'Month')) ||
-    ' has $' || SUM(Total) || ' of sales' AS Peak_Days
+     ' has $' || SUM(Total) || ' of sales' AS Peak_Days
 FROM Orders
 GROUP BY OrderDate
 ORDER BY SUM(Total) DESC
@@ -46,7 +46,7 @@ ORDER BY MenuItemName;
 
 SELECT
     OrderDate || ' was the slowest day, and the best selling item was ' ||
-    MenuItemName || ' with ' || SUM(Qty) || ' sold' AS best_of_the_worst
+     MenuItemName || ' with ' || SUM(Qty) || ' sold' AS best_of_the_worst
 FROM Orders
 JOIN OrderItem ON Orders.OrderID = OrderItem.OrderID
 JOIN MenuItem ON OrderItem.MenuItemID = MenuItem.MenuItemID

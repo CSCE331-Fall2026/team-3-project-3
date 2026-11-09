@@ -2,6 +2,7 @@
 
 
 def main() -> None:
+    """Print the generated customer SQL to standard output."""
     print(
         """CREATE TABLE customer (
     customer_id INTEGER PRIMARY KEY,

@@ -65,8 +65,8 @@ public final class DbSetup {
     }
     if (value == null || value.isEmpty()) {
       throw new IllegalStateException("Missing database setting " + key
-          + ". Set it as an environment variable or in the repository's .env file"
-          + " (see .env.example).");
+        + ". Set it as an environment variable or in the repository's .env file"
+        + " (see .env.example).");
     }
     return value;
   }
@@ -93,7 +93,8 @@ public final class DbSetup {
             }
             String key = trimmed.substring(0, eq).trim();
             String value = trimmed.substring(eq + 1).trim();
-            if (value.length() >= 2 && (value.startsWith("\"") && value.endsWith("\"")
+            if (value.length() >= 2
+              && (value.startsWith("\"") && value.endsWith("\"")
                 || value.startsWith("'") && value.endsWith("'"))) {
               value = value.substring(1, value.length() - 1);
             }
@@ -110,5 +111,5 @@ public final class DbSetup {
   }
 
   /** Not instantiated for settings; the constructor is kept for existing callers. */
-  public DbSetup() { }
+  public DbSetup() {}
 } // end class
