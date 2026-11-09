@@ -3,9 +3,9 @@
 A publicly hosted, WCAG 2.2 AA–compliant point-of-sale and inventory web app for Panda Express that serves cashiers, managers, kitchen staff, and customers, who can place their own orders and earn rewards.
 
 ## Live Links
-- **Deployed app:** <URL or "TBD">
+- **Deployed app:** https://team-3-project-3-i30w.onrender.com/
 - **Documentation:** <Cloudflare URL or "TBD">
-- **Project board (backlog + burn-up):** <GitHub Projects URL>
+- **Project board (backlog + burn-up):** https://github.com/orgs/CSCE331-Fall2026/projects/22
 
 ## Roles
 | Name | Role |
@@ -27,7 +27,7 @@ Adding customer logins gives us the opportunity to reward repeat business. Rewar
 - **Front-end:** Python, Flask
 - **Back-end:** Java/JDBC
 - **Database:** Neon
-- **Hosting service:** Vercel
+- **Hosting service:** render
 - **Authentication:** Google OAuth2
 
 ## Web app (customer, cashier, manager)
