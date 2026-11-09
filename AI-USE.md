@@ -30,6 +30,27 @@ At the user's request, OpenAI Codex extended the customer application to let sig
 
 Codex used the Neon Postgres and parent Neon skills as database workflow guidance and added integration tests for login requirements, account isolation, expired orders, empty history, ordering by date, preserved selections, updated prices, and unavailable items. All 25 customer integration tests passed against an isolated local PostgreSQL database. JavaScript syntax and Git whitespace checks also passed. Live Google authorization and visual browser testing were not performed for this extension, and no hosted migration or deployment was performed.
 
+## Cashier duplication, editable meals, and sales margins
+
+At the user's request, OpenAI Codex extended the Java POS application (`src/team-3-project-1`):
+
+- Ticket-line duplication in the cashier GUI: any selected line (including customized meals) can be copied as a new line, with stock re-validated.
+- Bowl/plate editing in the cashier GUI: components can be removed (keeping at least one side and one entree) and extra sides/entrees added at their standalone prices, with the meal price shown live in the dialog and the order total updating on save. All components persist through the existing `OrderItemSelection` rows.
+- Estimated profit and margin columns added to the manager Sales report, complementing the daily profit margin quadrant, and the unused Schedule placeholder tab was removed from the manager window.
+
+Codex compiled the GUI with `javac` and validated the margin query against a scratch PostgreSQL instance, including orders with duplicated meal components. Visual testing against the live dev database remains with the team.
+
+## Profit margin reports and restock threshold
+
+At the user's request, OpenAI Codex implemented the Sprint 1 restock report and profit margin stories in the Java POS application (`src/team-3-project-1`):
+
+- Created `src/team-3-project-1/migrations/001_inventory_unit_costs.sql` with an estimated `Inventory.UnitCost` column for cost-of-goods estimates.
+- Added a Daily Sales & Profit Margin report quadrant (per-day revenue, estimated ingredient cost, estimated profit, margin percent) and fixed the restock report to include items exactly at their threshold.
+
+An accompanying cashier schedule feature (employee/shift tables, schedule views, and a staff PIN login) was prototyped and then fully removed at the user's request, including dropping its tables from the dev database.
+
+Codex compiled the full Java GUI with `javac` and validated the migration, its re-run safety, and every new SQL query and DAO method against a scratch local PostgreSQL instance loaded with stand-in POS tables and exercised over JDBC. The migration has not been applied to the hosted Neon database, and the Swing interfaces were not exercised visually or against live data; human verification on the dev branch remains necessary.
+
 ## Verification and limitations
 
 For the initial customer ordering implementation, Codex ran 21 integration tests successfully against an isolated temporary PostgreSQL database, checked JavaScript syntax, compiled the Python files, and checked for whitespace errors. The tests included simulated write failures, concurrent orders, and duplicate checkout requests.

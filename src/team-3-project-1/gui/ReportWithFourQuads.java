@@ -485,13 +485,13 @@ public class ReportWithFourQuads {
     Runnable refresh = () -> {
       tableModel.setRowCount(0);
 
-      // checks the inventory table for items that are below their threshold
+      // checks the inventory table for items that are at or below their threshold
       try (PreparedStatement ps =
              conn.prepareStatement("SELECT i.InventoryID, i.ItemName, i.Quantity, "
                + "       i." + InventoryDAO.THRESHOLD_COL + ", i.Unit "
                + "FROM Inventory i "
                + "WHERE i.Active = TRUE "
-               + "AND i.Quantity < i." + InventoryDAO.THRESHOLD_COL + " "
+               + "AND i.Quantity <= i." + InventoryDAO.THRESHOLD_COL + " "
                + "ORDER BY (i." + InventoryDAO.THRESHOLD_COL + " - i.Quantity) DESC");
         ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
