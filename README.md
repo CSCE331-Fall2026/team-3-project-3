@@ -3,10 +3,8 @@
 A publicly hosted, WCAG 2.2 AA–compliant point-of-sale and inventory web app for Panda Express that serves cashiers, managers, kitchen staff, and customers, who can place their own orders and earn rewards.
 
 ## Live Links
-
-- **Deployed Staff app:** https://team-3-project-3-deploy.vercel.app/
-- **Deployed Customer app:** https://team-3-project-3-i30w.onrender.com/
-- **Documentation:** \<Cloudflare URL or "TBD">
+- **Deployed app:** https://team-3-project-3-i30w.onrender.com/
+- **Documentation:** <Cloudflare URL or "TBD">
 - **Project board (backlog + burn-up):** https://github.com/orgs/CSCE331-Fall2026/projects/22
 
 ## Roles
