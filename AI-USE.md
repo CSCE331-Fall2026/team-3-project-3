@@ -11,6 +11,14 @@ OpenAI Codex and Anthropic Claude were used as coding assistants during this wor
 - Incorporated user-provided drink identifications for Mango Guava Tea, Peach Lychee Refresher, Pomegranate Pineapple Lemonade, and Watermelon Mango Refresher.
 - Changed filenames only; the image contents were not generated or altered by AI. Names were checked against the repository's menu data, not a live database connection.
 
+## Sauce image matching and image accessibility (Codex)
+
+At the user's request, OpenAI Codex renamed the user-provided `SoySauce.png` and `PotstickerSauce.png` assets to `SOY SAUCE.png` and `POTSTICKER SAUCE.png`. Codex inspected the supplied images and confirmed that the configured PostgreSQL database contains active menu items with those exact names (IDs 38 and 37). The existing menu API resolves photos from database menu names and local filenames, so no database rows or schema needed modification. The supplied image contents were not generated or altered by Codex.
+
+Codex updated the shared JavaScript photo helper with descriptions of the two sauce packets and a menu-name description for all other menu and meal-choice images, and documented the filename matching behavior. The welcome image already has descriptive alt text. Codex used the Neon Postgres and parent Neon skills for database workflow guidance.
+
+Verification: the menu API returned both renamed files using the configured database, and both image routes returned HTTP 200 with PNG content types. A JavaScript helper check confirmed nonempty alt text for all 76 local photo assets, and an HTML audit found nonempty alt attributes on every image tag across 48 HTML files. JavaScript syntax and Git whitespace checks passed. These checks address image text alternatives; they do not establish full accessibility compliance or replace screen-reader and browser testing. Nothing was deployed.
+
 ## Customer ordering interface
 
 At the user's request, Codex generated the separate `src/customer/` Flask application, including:

@@ -44,6 +44,7 @@ Signed-in customers can open **Previous orders** to see their account's web orde
 
 - Active menu items, categories, prices, and meal sizes come from PostgreSQL.
 - Photos match database names exactly, with shared photos for drink sizes and cub portions. Missing photos show a placeholder.
+- `SOY SAUCE.png` and `POTSTICKER SAUCE.png` match the existing database menu names; image filenames are resolved by the menu API, not stored in a database image column. All menu and meal-choice photos receive descriptive alt text through the shared `photo()` helper; the welcome photo has its own description in the template.
 - Bowl, Plate, and Bigger Plate use the database's `EntreeCount`: one side and the included entrees. Repeated entree selections are supported. Drink sizes retain separate database IDs and prices.
 - The server calculates prices and 8.25% tax, validates combined ingredient demand, and checks the displayed total again at checkout.
 - Checkout stores `Orders`, `OrderItem`, and `OrderItemSelection`, deducts inventory, and associates the order with the account (or a null customer for guests) in one transaction. Lock modes match the Java cashier so their manually assigned IDs do not collide.

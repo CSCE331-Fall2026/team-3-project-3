@@ -40,7 +40,12 @@ function photo(item, className) {
   if (!item.image) return node('div', 'Photo coming soon', className || 'photo-placeholder');
   const img = node('img');
   img.src = '/images/' + encodeURIComponent(item.image);
-  img.alt = title(item.name);
+  // Describe the actual photo; every menu and meal-choice image uses this helper.
+  const descriptions = {
+    'SOY SAUCE.png': 'Panda Express soy sauce in a sealed, clear packet',
+    'POTSTICKER SAUCE.png': 'Panda Express potsticker sauce in a sealed, clear packet',
+  };
+  img.alt = descriptions[item.image] || `Photo of ${title(item.name)}`;
   img.loading = 'lazy';
   img.addEventListener('error', () => img.replaceWith(node('div', 'Photo coming soon', 'photo-placeholder')));
   return img;
