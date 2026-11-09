@@ -454,7 +454,7 @@ public class CashierGUI {
   // ---- Right: order ticket ----
 
   /**
-   * Builds the order ticket: line list, remove button, totals, and Checkout.
+   * Builds the order ticket: line list, remove/duplicate buttons, totals, and Checkout.
    *
    * @return the ticket panel
    */
@@ -480,8 +480,7 @@ public class CashierGUI {
     bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
     bottom.setOpaque(false);
 
-    JButton remove = PandaTheme.secondaryButton("Remove Selected");
-    remove.setAlignmentX(Component.CENTER_ALIGNMENT);
+    JButton remove = PandaTheme.secondaryButton("Remove");
     remove.addActionListener(new ActionListener() {
       /** Handles this control's user action. */
       public void actionPerformed(ActionEvent e) {
@@ -498,6 +497,20 @@ public class CashierGUI {
         }
       }
     });
+
+    JButton duplicate = PandaTheme.secondaryButton("Duplicate");
+    duplicate.addActionListener(new ActionListener() {
+      /** Handles this control's user action. */
+      public void actionPerformed(ActionEvent e) {
+        duplicateSelected(list);
+      }
+    });
+
+    JPanel actions = new JPanel(new GridLayout(1, 2, 6, 0));
+    actions.setOpaque(false);
+    actions.setAlignmentX(Component.CENTER_ALIGNMENT);
+    actions.add(remove);
+    actions.add(duplicate);
 
     JPanel sums = new JPanel(new GridLayout(3, 1));
     sums.setOpaque(false);
@@ -519,7 +532,7 @@ public class CashierGUI {
       }
     });
 
-    bottom.add(remove);
+    bottom.add(actions);
     bottom.add(Box.createVerticalStrut(8));
     bottom.add(sums);
     bottom.add(Box.createVerticalStrut(8));
@@ -614,6 +627,47 @@ public class CashierGUI {
     ids.add((Integer) line[3]);
     ids.addAll((List<Integer>) line[4]);
     return ids;
+  }
+
+  /**
+   * Duplicates the selected ticket line as a new line with the same item,
+   * meal selections, and unit price. Stock is re-validated for the copy.
+   *
+   * @param list the ticket's line list
+   */
+  void duplicateSelected(JList<String> list) {
+    int idx = list.getSelectedIndex();
+    if (idx < 0) {
+      JOptionPane.showMessageDialog(frame, "Select an item in the ticket to duplicate.");
+      return;
+    }
+    int id = (Integer) orderLines.keySet().toArray()[idx];
+    Object[] line = orderLines.get(id);
+    Object[] copy = duplicateLine(line);
+    int key = ++nextLineId;
+    orderLines.put(key, copy);
+    try {
+      validateCart();
+    } catch (SQLException ex) {
+      orderLines.remove(key);
+      JOptionPane.showMessageDialog(
+        frame, ex.getMessage(), "Cannot duplicate item", JOptionPane.ERROR_MESSAGE);
+      return;
+    }
+    refreshTicket();
+    list.setSelectedIndex(orderLines.size() - 1);
+  }
+
+  /**
+   * Returns an independent copy of a ticket line with quantity one.
+   *
+   * @param line a ticket line from {@link #orderLines}
+   * @return a new line with the same description, price, item, and selections
+   */
+  @SuppressWarnings("unchecked")
+  Object[] duplicateLine(Object[] line) {
+    return new Object[] {line[0], line[1], 1, line[3],
+      new ArrayList<Integer>((List<Integer>) line[4])};
   }
 
   /**
