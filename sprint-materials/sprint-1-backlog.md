@@ -54,7 +54,7 @@
 ---
 
 ## Story 5 — Cashier Item Duplication
-**As a** cashier, **I want** the ability to duplicate specific items that are in the checkout menu.
+**As a** cashier, **I want** the ability to duplicate specific items that are in the checkout menu **so that** I can take orders with the same items faster.
 
 **Acceptance Criteria:**
 - Cashier can select items in the checkout menu
