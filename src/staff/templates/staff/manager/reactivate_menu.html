@@ -1,0 +1,21 @@
+{% extends "staff/manager/base.html" %}
+{% block content %}
+<form class="card dialog" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <h2>Reactivate Menu Item</h2>
+  <div class="form-grid">
+    <label for="item_id">Discontinued item</label>
+    <select class="field" id="item_id" name="item_id">
+      {% for it in items %}
+      <option value="{{ it.id }}" {{ 'selected' if form.item_id == it.id|string }}>{{ it.name }} (${{ '%.2f'|format(it.price) }})</option>
+      {% endfor %}
+    </select>
+  </div>
+  <p class="muted small">The item's existing price, category, and recipe will be preserved.</p>
+  <p class="error">{{ error or '' }}</p>
+  <div class="actions">
+    <a class="btn btn-secondary" href="{{ url_for('staff.menu_page') }}">Cancel</a>
+    <button class="btn btn-primary">Reactivate Item</button>
+  </div>
+</form>
+{% endblock %}

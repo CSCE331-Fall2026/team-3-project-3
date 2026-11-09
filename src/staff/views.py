@@ -20,6 +20,7 @@ bp = Blueprint('staff', __name__, template_folder='templates',
 bp.teardown_app_request(db.close_conn)
 
 CATEGORIES = ['Appetizers', 'Meals', 'Extras', 'Drinks']
+MENU_CATEGORIES = ['Appetizers', 'Meals', 'Entrees', 'Sides', 'Extras', 'Drinks']
 # Size suffixes used to group drinks ("NAME - SIZE"); MEDDIUM is a typo in the data
 SIZES = ['KIDS', 'SMALL', 'MEDIUM', 'MEDDIUM', 'LARGE']
 SIZE_ORDER = {'KIDS': 0, 'SMALL': 1, 'MEDIUM': 2, 'MEDDIUM': 2, 'LARGE': 3}
@@ -513,6 +514,33 @@ def menu_discontinue(item_id):
     return redirect(url_for('.menu_page'))
 
 
+@bp.route('/manager/menu/reactivate', methods=['GET', 'POST'])
+@manager_required
+def menu_reactivate():
+    error = None
+    try:
+        inactive = db.fetch_menu_items(active=False)
+    except DB_ERRORS as exc:
+        flash('Could not load discontinued menu items: ' + db.error_message(exc), 'error')
+        return redirect(url_for('.menu_page'))
+    if not inactive:
+        flash('There are no discontinued menu items to reactivate.', 'info')
+        return redirect(url_for('.menu_page'))
+    if request.method == 'POST':
+        item = next((i for i in inactive if str(i['id']) == request.form.get('item_id')), None)
+        if item is None:
+            error = 'Select a discontinued menu item.'
+        else:
+            try:
+                db.reactivate_menu_item(item['id'])
+                flash(f'"{item["name"]}" was reactivated.', 'success')
+                return redirect(url_for('.menu_page'))
+            except DB_ERRORS as exc:
+                error = 'Reactivation failed: ' + db.error_message(exc)
+    return render_template('staff/manager/reactivate_menu.html', page='Menu', items=inactive,
+                           error=error, form=request.form)
+
+
 @bp.route('/manager/menu/add', methods=['GET', 'POST'])
 @manager_required
 def menu_add():
@@ -537,7 +565,7 @@ def menu_add():
             error = 'Price must be a valid number.'
         elif not math.isfinite(price) or price < 0 or price > 99999999.99:
             error = 'Price must be finite and between 0 and 99,999,999.99.'
-        elif category not in CATEGORIES:
+        elif category not in MENU_CATEGORIES:
             error = 'Choose a category.'
         else:
             ingredients = {}
@@ -559,7 +587,7 @@ def menu_add():
                 except DB_ERRORS as exc:
                     error = 'Could not add menu item: ' + db.error_message(exc)
     return render_template('staff/manager/add_menu_item.html', page='Menu', form=form, error=error,
-                           inventory=inventory, categories=CATEGORIES)
+                           inventory=inventory, categories=MENU_CATEGORIES)
 
 
 # ---------------------------------------------------------------------------

@@ -210,6 +210,34 @@ def test_menu_management(client):
     assert (float(row['price']), row['active']) == (9.5, True)
 
 
+
+def test_menu_reactivation_preserves_item_and_recipe(client):
+    manager(client)
+    assert 'Reactivate Item' in client.get('/manager/menu').get_data(as_text=True)
+    assert 'There are no discontinued menu items' in form(client, '/manager/menu/reactivate').get_data(as_text=True)
+    form(client, '/manager/menu/3/discontinue')
+    page = client.get('/manager/menu/reactivate').get_data(as_text=True)
+    assert 'ORANGE CHICKEN' in page and 'EGG ROLL' not in page
+    assert 'Select a discontinued menu item.' in form(client, '/manager/menu/reactivate', {'item_id': '6'}).get_data(as_text=True)
+    before = one('SELECT * FROM MenuItemInventory WHERE MenuItemID = 3')
+    assert flashes(form(client, '/manager/menu/reactivate', {'item_id': '3'})) == [
+        '&#34;ORANGE CHICKEN&#34; was reactivated.']
+    row = one('SELECT Price, Category, Active FROM MenuItem WHERE MenuItemID = 3')[0]
+    assert (float(row['price']), row['category'], row['active']) == (6.5, 'Entrees', True)
+    assert one('SELECT * FROM MenuItemInventory WHERE MenuItemID = 3') == before
+
+
+def test_create_menu_item_supports_all_categories(client):
+    manager(client)
+    page = client.get('/manager/menu/add').get_data(as_text=True)
+    for category in ('Appetizers', 'Meals', 'Entrees', 'Sides', 'Extras', 'Drinks'):
+        assert f'>{category}</option>' in page
+        response = form(client, '/manager/menu/add', {
+            'name': f'New {category}', 'price': '3', 'category': category})
+        assert 'was added to the menu.' in response.get_data(as_text=True)
+    assert 'Choose a category.' in form(client, '/manager/menu/add', {
+        'name': 'Invalid', 'price': '3', 'category': 'Unknown'}).get_data(as_text=True)
+
 def test_reports_show_profit_margin_and_restock_at_threshold(client):
     form(client, '/cashier/add', {'menu_item_id': 1, 'selection': ['2', '3', '3']})
     form(client, '/cashier/checkout')  # plate $11 + tax; cost 0.12 + 0.5 + 2 * 2.5 = 5.62

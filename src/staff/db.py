@@ -139,9 +139,9 @@ def discontinue_inventory_item(inventory_id):
 # Menu items (InventoryDAO)
 # ---------------------------------------------------------------------------
 
-def fetch_menu_items():
+def fetch_menu_items(active=True):
     return query('SELECT MenuItemID AS id, MenuItemName AS name, Price AS price '
-                 'FROM MenuItem WHERE Active = TRUE ORDER BY MenuItemID')
+                 'FROM MenuItem WHERE Active = %s ORDER BY MenuItemID', (active,))
 
 
 def update_prices(changes):
@@ -436,3 +436,11 @@ def hourly_sales():
         if 0 <= r['hour'] < 24:
             sales[r['hour']] = r['total'] or 0.0
     return sales
+
+
+def reactivate_menu_item(menu_item_id):
+    with transaction() as conn:
+        cur = conn.execute('UPDATE MenuItem SET Active = TRUE '
+                           'WHERE MenuItemID = %s AND Active = FALSE', (menu_item_id,))
+        if cur.rowcount == 0:
+            raise DBError('This menu item could not be reactivated. It may already be active.')
