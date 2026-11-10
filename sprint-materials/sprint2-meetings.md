@@ -1,0 +1,31 @@
+# Sprint 2 — Meeting Minutes
+
+> Project manager: update this file after every meeting. Keep entries brief — detailed progress lives on the GitHub Projects board.
+**Goal:** Expand to authenticated customer self-ordering during service hours and deliver a first working version of our novel feature, [NOVEL FEATURE NAME], so User Study 2 can gather real customer feedback. *(Teams of 5: kitchen staff can view live inventory.)*
+- fix editable orders when selected from past orders on kiosk
+- create a view to see more information about the food for nutritional information, allergy information, vegan, halal, kosher, spicy
+- have a button to distinguish whether credit card / dining dollars
+
+**Outcome:** Deployed URL where a customer can log in and place their own order while the novel feature works end-to-end for at least one user type, with User Study 1 improvements folded in.
+______________________________________________________________________
+
+## Meeting 1 — Sprint Planning
+
+- **Date/time:** 2026-11-03, ~50 minutes
+- **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
+- **Absent:** Null
+
+**Decisions made and progress:**
+finished sprint 1
+
+-edit prev orders kiosk
+
+-see food information like nuts and nutrional value (for allegeries, vegan, halal, etc)
+
+-distinguish between dining dollars/ credit card for payment method (do not implement actual payment processing)
+
+**Blockers raised:**
+
+- need to wait for user stories to proceed with planning
+
+______________________________________________________________________
