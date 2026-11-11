@@ -11,7 +11,7 @@ ______________________________________________________________________
 
 ## Meeting 1 — Sprint Planning
 
-- **Date/time:** 2026-11-03, ~50 minutes
+- **Date/time:** 2026-11-10, ~50 minutes
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** Null
 
@@ -31,7 +31,7 @@ finished sprint 1
 ______________________________________________________________________
 ## Meeting 2 — Sprint Planning
 
-- **Date/time:** 2026-11-03, ~52 minutes
+- **Date/time:** 2026-11-11, ~52 minutes
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** Null
 
