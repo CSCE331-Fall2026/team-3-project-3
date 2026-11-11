@@ -29,3 +29,22 @@ finished sprint 1
 - need to wait for user stories to proceed with planning
 
 ______________________________________________________________________
+## Meeting 2 — Sprint Planning
+
+- **Date/time:** 2026-11-03, ~52 minutes
+- **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
+- **Absent:** Null
+
+**Decisions made and progress:**
+backend needs to get data for nutrional information (nuts, vegan, spicy, gluten free, seed oils, allergies)
+backend adding bool to menu items for allergies, each customer will have membership status for db - update erd
+frontend kitchen staff can see current orders
+backend orders need to have status like finished, working, pending for kitchen staff
+frontend will make kiosk orders editable
+frontend will deal with imagery for the nutrional information and the other labels
+frontend will need to make a button for how they will pay (credit card or dining dollars)
+rewards will be in a redeem section in kiosk, 10 pts per dollar (pretax), set tiers for rewards
+(basic, black panda, red panda, po),  10 pts/$, 11 pts/$, 12 pts/$, 13 pts/$ respectively
+
+**Blockers raised:**
+
