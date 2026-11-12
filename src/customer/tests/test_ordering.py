@@ -59,12 +59,11 @@ def database(monkeypatch):
             INSERT INTO MenuItemInventory VALUES (1,1,1),(2,2,1),(3,3,1),(4,4,1),(7,2,1);
         """)
     with db.connect() as conn:
-        # Exercise the real migration, including reapplication.
-        migration = (
-            Path(__file__).parents[1] / "migrations/001_customer_ordering.sql"
-        ).read_text()
-        conn.execute(migration)
-        conn.execute(migration)
+        # Exercise the real migrations, including reapplication.
+        for name in ("001_customer_ordering.sql", "002_customer_rewards.sql"):
+            migration = (Path(__file__).parents[1] / "migrations" / name).read_text()
+            conn.execute(migration)
+            conn.execute(migration)
     yield
     with real_connect(dsn, autocommit=True) as conn:
         conn.execute(f"DROP SCHEMA {schema} CASCADE")

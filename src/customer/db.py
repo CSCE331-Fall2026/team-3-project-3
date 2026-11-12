@@ -10,6 +10,8 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from . import rewards
+
 ROOT = Path(__file__).resolve().parents[2]
 IMAGES = ROOT / "pandaimages"
 TAX_RATE = Decimal("0.0825")
@@ -236,10 +238,24 @@ def checkout(cart, customer_id, checkout_key, browser_key, expected_total):
                     "Inventory changed. Please review your order and try again."
                 )
         receipt["order_id"] = order_id
+        points_earned = 0
+        if customer_id:
+            # Earned on the pre-tax subtotal, in this transaction, so a failed order
+            # awards nothing and a retried checkout replays the stored receipt above.
+            receipt["rewards"] = rewards.award(conn, customer_id, receipt["subtotal"])
+            points_earned = receipt["rewards"]["points_earned"]
         conn.execute(
             """INSERT INTO customer_web_order
-            (order_id, customer_id, checkout_key, browser_key, receipt) VALUES (%s,%s,%s,%s,%s)""",
-            (order_id, customer_id, checkout_key, browser_key, Jsonb(receipt)),
+            (order_id, customer_id, checkout_key, browser_key, receipt, points_earned)
+            VALUES (%s,%s,%s,%s,%s,%s)""",
+            (
+                order_id,
+                customer_id,
+                checkout_key,
+                browser_key,
+                Jsonb(receipt),
+                points_earned,
+            ),
         )
         return receipt
 
@@ -269,12 +285,17 @@ def google_customer(subject, name):
 
 
 def account(customer_id):
-    """Read the public account fields for a customer ID."""
+    """Read the public account fields and rewards tier for a customer ID."""
     with connect() as conn:
-        return conn.execute(
-            "SELECT full_name, points FROM customer WHERE customer_id=%s",
+        customer = conn.execute(
+            """SELECT full_name, points, lifetime_spend
+            FROM customer WHERE customer_id=%s""",
             (customer_id,),
         ).fetchone()
+        if not customer:
+            return None
+        details = rewards.summary(conn, customer)
+    return {"full_name": customer["full_name"], "points": customer["points"], **details}
 
 
 def recent_orders(customer_id, order_id=None):

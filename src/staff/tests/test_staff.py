@@ -57,10 +57,8 @@ def database(monkeypatch):
                 (5,'Old Sauce','oz',1,0,30,FALSE,1);
             INSERT INTO MenuItemInventory VALUES (1,1,1),(2,2,1),(3,3,1),(4,4,1),(5,4,2),(6,5,1),(7,2,1);
         """)
-        migration = (
-            db.ROOT / "src/customer/migrations/001_customer_ordering.sql"
-        ).read_text()
-        conn.execute(migration)
+        for name in ("001_customer_ordering.sql", "002_customer_rewards.sql"):
+            conn.execute((db.ROOT / "src/customer/migrations" / name).read_text())
     yield
     with real_connect(dsn, autocommit=True) as conn:
         conn.execute(f"DROP SCHEMA {schema} CASCADE")
