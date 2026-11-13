@@ -25,6 +25,13 @@
   - Would be helpful to log what type of payment the customer was usign
 - Observed behavior (hesitations, errors, friction): only struggle was finding each item on page but understood what page to go to
 
+### Participant B — [cashier] (session run by: [Shakir])
+- Likert ratings: Strongly Agree, Agree, Agree, Disagree, N/a, N/a
+- Notable quotes:
+  - The price doesn't change for a bowl whenever you take out one entree on a plate
+  - Would be helpful to have the option to use points to order potentially
+- Observed behavior (hesitations, errors, friction): The only struggle was wanting to use rewards, but it isn't an option, so payment methods need to be added
+
 ### Participant C — [cashier] (session run by: [JP])
 
 
