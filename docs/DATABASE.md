@@ -24,7 +24,7 @@ It holds the same tables and data as Project 2. Ask Vishanth for access.
 
 At the repository root, copy `.env.example` to `.env` and fill it in:
 
-```
+```text
 DB_URL=jdbc:postgresql://<host>/neondb?sslmode=require
 DB_USER=<user>
 DB_PASSWORD=<password>
