@@ -1,22 +1,29 @@
 # User Study 1
 
 ## Study Goals
--
+- If they can do the following:  easily modify orders, easy to find items that they want, they are able to reorder past orders
 
 ## Questions Asked
 ### Likert-scale
-1. [statement] — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+1. Can you modify an order once you have started? — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+2. Did you understand how to modify orders? — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+3. Could you find the items that you wanted? — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+4. Were there any items you could not find? — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+5. Can you login to your account? — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
+6. Can you find your past orders? — Strongly disagree, Disagree, Neutral, Agree, Strongly agree
 
 ### Open-ended / interview
-1.
+1. What do you like about website
 
 ## Participant Results & Observations
 <!-- one block per participant / team member -->
 
-### Participant A — [role] (session run by: [team member])
-- Likert ratings:
+### Participant A — [cashier] (session run by: [Madelyn])
+- Likert ratings: Strongly Agree, Strongly Agree, Agree, Disagree, N/a, N/a
 - Notable quotes:
-- Observed behavior (hesitations, errors, friction):
+  - Recommended that menu items be sorted alphabetically to make it easy to find
+  - Would be helpful to log what type of payment the customer was usign
+- Observed behavior (hesitations, errors, friction): only struggle was finding each item on page but understood what page to go to
 
 ## Proposed Design Moves (prioritized)
 | Priority | Proposed change | Evidence / justification | Sprint impact |
