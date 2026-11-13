@@ -48,3 +48,25 @@ rewards will be in a redeem section in kiosk, 10 pts per dollar (pretax), set ti
 
 **Blockers raised:**
 
+## Meeting 3 — Sprint Planning
+
+- **Date/time:** 2026-11-13, ~18 minutes
+- **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
+- **Absent:** Null
+
+**Decisions made and progress:**
+not alot done so far...
+backend will finish the order status for kitchen staff (vishanth)
+frontend working on kiosk editable orders (madelyn)
+frontend will make a separate page for kitchen staff (madyln)
+max will help in frontend for rewards
+
+
+
+
+blockers:
+backend without blockers
+frontend (jp) no blockers
+frontend needs food tags in db in order to use them, and they need the kitchen staff status
+
+
