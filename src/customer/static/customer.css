@@ -484,6 +484,16 @@ p {
   font-weight: 700;
 }
 
+.points-price,
+.redeem-note {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.points-price {
+  white-space: nowrap;
+}
+
 .receipt-rewards,
 .earn-note,
 .past-order .earned {

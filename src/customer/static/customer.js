@@ -118,6 +118,7 @@ async function loadIdentity() {
     data.guest ? 'Ordering as a guest' : 'Welcome to Panda';
   $('account-button').textContent = data.customer ? 'Sign out' : 'Log in';
   renderRewards();
+  if (state.items.length && state.category === REDEEM_TAB) renderMenu();
   if (!data.customer && !data.guest) showWelcome();
 }
 // Show the signed-in customer's status, balance, and progress, or a sign-in prompt for guests.
@@ -155,6 +156,21 @@ function renderPointsEstimate() {
     '+' + formatPoints(pointsFor(state.quote.subtotal, state.customer.points_per_dollar));
 }
 
+const REDEEM_TAB = 'Redeem points';
+
+// Points a cart line's redeemed meals will spend (0 for paid lines).
+function linePoints(line) {
+  if (!line.redeem) return 0;
+  const item = state.items.find(i => i.id === line.id);
+  return (item?.redeem_points || 0) * line.quantity;
+}
+
+// Points the signed-in customer can still spend after the meals already in the cart.
+function pointsAvailable() {
+  if (!state.customer) return 0;
+  return state.customer.points - state.cart.reduce((sum, line) => sum + linePoints(line), 0);
+}
+
 const categoryOrder = ['Meals', 'Entrees', 'Sides', 'Appetizers', 'Drinks', 'Extras'];
 
 // Fetch menu items and update loading or error feedback.
@@ -166,6 +182,7 @@ async function loadMenu() {
     const categories = categoryOrder.filter(c => state.items.some(i => i.category === c));
     for (const item of state.items)
       if (!categories.includes(item.category)) categories.push(item.category);
+    if (state.items.some(i => i.redeem_points)) categories.push(REDEEM_TAB);
     if (!categories.includes(state.category)) state.category = categories[0];
     $('categories').replaceChildren();
     for (const category of categories) {
@@ -189,6 +206,10 @@ async function loadMenu() {
 function renderMenu() {
   for (const button of $('categories').children) button.setAttribute('aria-pressed', String(button
     .textContent === state.category));
+  if (state.category === REDEEM_TAB) {
+    renderRedeem();
+    return;
+  }
   const term = $('search').value.trim().toLowerCase();
   const items = state.items.filter(item => item.category === state.category);
   const groups = new Map();
@@ -256,9 +277,53 @@ function renderMenu() {
     'No items found. Try another category or search.';
 }
 
+// Show the meals that can be redeemed with points, with the customer's balance.
+function renderRedeem() {
+  const meals = state.items.filter(i => i.redeem_points)
+    .sort((a, b) => a.redeem_points - b.redeem_points);
+  const available = pointsAvailable();
+  $('menu-grid').replaceChildren();
+  for (const item of meals) {
+    const card = node('article', undefined, 'card');
+    card.append(photo(item));
+    const body = node('div', undefined, 'card-body');
+    body.append(node('h3', 'Free ' + title(item.name)));
+    body.append(node('p', `1 side + ${item.entree_count} ${item.entree_count === 1 ? 'entree' :
+      'entrees'} · ${currency(item.price)} value`, 'description'));
+    const bottom = node('div', undefined, 'card-bottom');
+    const cost = node('strong', `${formatPoints(item.redeem_points)} points`, 'points-price');
+    const button = node('button', 'Redeem', 'add');
+    if (!state.customer) {
+      button.textContent = 'Log in to redeem';
+      button.addEventListener('click', showWelcome);
+    } else if (!item.available) {
+      button.textContent = 'Unavailable';
+      button.disabled = true;
+    } else if (available < item.redeem_points) {
+      button.textContent = `Need ${formatPoints(item.redeem_points - available)} more`;
+      button.disabled = true;
+    } else button.addEventListener('click', () => buildMeal(item, true));
+    if (state.pending) button.disabled = true;
+    button.setAttribute('aria-label', `${button.textContent}: ${title(item.name)} for ` +
+      `${formatPoints(item.redeem_points)} points`);
+    bottom.append(cost, button);
+    body.append(bottom);
+    card.append(body);
+    $('menu-grid').append(card);
+  }
+  $('menu-status').textContent = !state.customer ?
+    'Log in to redeem your rewards points for a free meal.' :
+    `You have ${formatPoints(state.customer.points)} points` +
+    (available !== state.customer.points ?
+      ` (${formatPoints(Math.max(available, 0))} left after the meals in your cart).` : '.') +
+    ' Redeemed meals are free; points are spent when you place your order.';
+}
+
 // Open the meal builder with one side and the required entrees.
-function buildMeal(item) {
-  $('meal-title').textContent = 'Build your ' + title(item.name);
+function buildMeal(item, redeem = false) {
+  $('meal-title').textContent = (redeem ? 'Redeem your ' : 'Build your ') + title(item.name);
+  $('meal-submit').textContent = redeem ?
+    `Redeem for ${formatPoints(item.redeem_points)} points` : 'Add meal to order';
   $('meal-choices').replaceChildren();
   for (let slot = 0; slot <= item.entree_count; slot++) {
     const field = node('fieldset', undefined, 'choice-field');
@@ -288,26 +353,30 @@ function buildMeal(item) {
   $('meal-form').onsubmit = event => {
     event.preventDefault();
     const selections = [...new FormData(event.currentTarget).values()].map(Number);
-    addLine(item, selections);
+    addLine(item, selections, redeem);
     $('meal-dialog').close();
   };
   $('meal-dialog').showModal();
 }
 
 // Add an item and its meal selections to the persisted cart.
-function addLine(item, selections) {
+function addLine(item, selections, redeem = false) {
   if (state.pending) return;
-  const existing = state.cart.find(line => line.id === item.id && JSON.stringify(line
-    .selections) === JSON.stringify(selections));
+  const existing = state.cart.find(line => line.id === item.id && !!line.redeem === redeem &&
+    JSON.stringify(line.selections) === JSON.stringify(selections));
   if (existing) {
     if (existing.quantity < 20) existing.quantity++;
   } else state.cart.push({
     id: item.id,
     quantity: 1,
-    selections
+    selections,
+    ...(redeem ? {
+      redeem: true
+    } : {})
   });
   persist();
   renderCart();
+  if (state.category === REDEEM_TAB) renderMenu();
 }
 
 // Render cart lines and refresh the server-validated order quote.
@@ -332,6 +401,8 @@ async function renderCart() {
     const choices = (line.selections || []).map(id => title(state.items.find(i => i.id === id)
       ?.name || 'Menu item #' + id));
     if (choices.length) row.append(node('p', choices.join(' / ')));
+    if (line.redeem) row.append(node('p', `Free · redeemed for ${formatPoints(linePoints(line))} points`,
+      'redeem-note'));
     const controls = node('div', undefined, 'line-controls');
     for (const [text, delta] of [
         ['−', -1],
@@ -340,12 +411,14 @@ async function renderCart() {
       const button = node('button', text);
       button.setAttribute('aria-label',
         `${delta < 0 ? 'Decrease' : 'Increase'} quantity of ${item?.name || 'item'}`);
-      button.disabled = !!state.pending || (delta > 0 && line.quantity >= 20);
+      button.disabled = !!state.pending || (delta > 0 && (line.quantity >= 20 ||
+        (line.redeem && pointsAvailable() < (item?.redeem_points || 0))));
       button.addEventListener('click', () => {
         line.quantity += delta;
         if (!line.quantity) state.cart.splice(index, 1);
         persist();
         renderCart();
+        if (state.category === REDEEM_TAB) renderMenu();
       });
       controls.append(button);
       if (delta < 0) controls.append(node('span', String(line.quantity)));
@@ -357,6 +430,7 @@ async function renderCart() {
       state.cart.splice(index, 1);
       persist();
       renderCart();
+      if (state.category === REDEEM_TAB) renderMenu();
     });
     controls.append(remove);
     row.append(controls);
@@ -379,6 +453,9 @@ async function renderCart() {
     state.quote = quote;
     for (const key of ['subtotal', 'tax', 'total']) $(key).textContent = currency(quote[key]);
     renderPointsEstimate();
+    $('redeem-row').hidden = !quote.points_redeemed;
+    if (quote.points_redeemed) $('redeem-total').textContent =
+      '−' + formatPoints(quote.points_redeemed);
     $('cart-totals').hidden = false;
     $('cart-status').textContent = '';
     $('review-order').disabled = false;
@@ -396,10 +473,12 @@ $('review-order').addEventListener('click', () => {
   $('checkout-summary').replaceChildren();
   for (const line of quote.lines) {
     $('checkout-summary').append(node('p',
-      `${line.quantity} × ${title(line.name)} — ${currency(line.line_total)}${line.choice_names.length ? '\n' + line.choice_names.map(title).join(' / ') : ''}`
+      `${line.quantity} × ${title(line.name)} — ${line.redeemed ? `Free (${formatPoints(line.points_cost)} points)` : currency(line.line_total)}${line.choice_names.length ? '\n' + line.choice_names.map(title).join(' / ') : ''}`
       ));
   }
   $('checkout-summary').append(node('strong', 'Total including tax: ' + currency(quote.total)));
+  if (quote.points_redeemed) $('checkout-summary').append(node('p',
+    `${formatPoints(quote.points_redeemed)} points will be redeemed from your balance.`, 'earn-note'));
   if (state.customer) $('checkout-summary').append(node('p',
     `You'll earn ${formatPoints(pointsFor(quote.subtotal, state.customer.points_per_dollar))} ` +
     `rewards points (${state.customer.points_per_dollar} per $1 before tax).`, 'earn-note'));
@@ -434,7 +513,9 @@ $('place-order').addEventListener('click', async () => {
     const previousTier = state.customer?.tier;
     $('receipt-rewards').hidden = !reward;
     if (reward) $('receipt-rewards').textContent =
-      `You earned ${formatPoints(reward.points_earned)} points. ` +
+      (reward.points_redeemed ? `You redeemed ${formatPoints(reward.points_redeemed)} points. ` : '') +
+      (reward.points_earned || !reward.points_redeemed ?
+        `You earned ${formatPoints(reward.points_earned)} points. ` : '') +
       `Your balance is ${formatPoints(reward.points_balance)} points.` +
       (previousTier && reward.tier !== previousTier ? ` Congratulations, you're now ${reward.tier}!` : '');
     $('receipt-dialog').showModal();
@@ -524,12 +605,16 @@ async function loadHistory() {
       card.append(node('p', new Date(order.placed_at).toLocaleString()));
       for (const line of order.receipt.lines) {
         card.append(node('p',
-          `${line.quantity} × ${title(line.name)}${line.choice_names.length ? ' — ' + line.choice_names.map(title).join(' / ') : ''}`
+          `${line.quantity} × ${title(line.name)}${line.redeemed ? ' (redeemed)' : ''}${line.choice_names.length ? ' — ' + line.choice_names.map(title).join(' / ') : ''}`
           ));
       }
       card.append(node('p', 'Original total: ' + currency(order.receipt.total)));
-      if (order.receipt.rewards) card.append(node('p',
-        `Earned ${formatPoints(order.receipt.rewards.points_earned)} points`, 'earned'));
+      const reward = order.receipt.rewards;
+      if (reward) card.append(node('p', [
+        reward.points_redeemed ? `Redeemed ${formatPoints(reward.points_redeemed)} points` : '',
+        reward.points_earned || !reward.points_redeemed ?
+          `Earned ${formatPoints(reward.points_earned)} points` : ''
+      ].filter(Boolean).join(' · '), 'earned'));
       const button = node('button', 'Reorder', 'button');
       button.disabled = !!state.pending || state.busy;
       button.addEventListener('click', async () => {

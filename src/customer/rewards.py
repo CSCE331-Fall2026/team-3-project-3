@@ -2,6 +2,37 @@
 
 from decimal import ROUND_FLOOR, Decimal
 
+# Points needed to redeem one free meal, by menu item name. Change the costs here.
+REDEMPTION_POINTS = {"BOWL": 100, "PLATE": 250, "BIGGER PLATE": 500}
+
+
+def redemption_cost(name):
+    """Return the points needed to redeem a menu item, or None if it cannot be redeemed."""
+    return REDEMPTION_POINTS.get(name.strip().upper())
+
+
+def balance(conn, customer_id):
+    """Return a customer's current point balance, or None if the account is gone."""
+    row = conn.execute(
+        "SELECT points FROM customer WHERE customer_id=%s", (customer_id,)
+    ).fetchone()
+    return row["points"] if row else None
+
+
+def spend(conn, customer_id, points):
+    """Deduct points inside the caller's transaction.
+
+    One guarded UPDATE, so two simultaneous checkouts cannot spend the same points.
+    Returns the new balance, or None if the customer does not have enough points.
+    """
+    row = conn.execute(
+        """UPDATE customer SET points = points - %s
+        WHERE customer_id=%s AND points >= %s
+        RETURNING points""",
+        (points, customer_id, points),
+    ).fetchone()
+    return row["points"] if row else None
+
 
 def tier_for_spend(conn, lifetime_spend):
     """Return the tier row for a lifetime pre-tax spend, plus the next tier if any."""

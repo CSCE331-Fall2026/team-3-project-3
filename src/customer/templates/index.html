@@ -81,6 +81,7 @@
             <div><span>Subtotal</span><span id="subtotal"></span></div>
             <div><span>Tax (8.25%)</span><span id="tax"></span></div>
             <div class="total"><strong>Total</strong><strong id="total"></strong></div>
+            <div id="redeem-row" class="points-row" hidden><span>Points redeemed</span><span id="redeem-total"></span></div>
             <div id="points-row" class="points-row" hidden><span>Points you'll earn</span><span id="points-estimate"></span></div>
           </div>
           <p id="cart-status" role="status" class="muted"></p>
@@ -124,7 +125,7 @@
       <h2 id="meal-title">Build your meal</h2>
       <form id="meal-form">
         <div id="meal-choices"></div>
-        <button class="button wide" type="submit">Add meal to order</button>
+        <button id="meal-submit" class="button wide" type="submit">Add meal to order</button>
       </form>
     </dialog>
     <dialog id="checkout-dialog" aria-labelledby="checkout-title">

@@ -159,6 +159,7 @@ def quote():
     body = cart_body()
     with db.connect() as conn:
         receipt, _ = db.validate_cart(conn, body.get("cart"))
+        db.check_redemption(conn, receipt, session.get("customer_id"))
     return jsonify(receipt)
 
 

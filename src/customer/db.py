@@ -98,6 +98,7 @@ def read_menu():
     for row in rows:
         row["price"] = str(money(row["price"]))
         row["image"] = image_name(row["name"])
+        row["redeem_points"] = rewards.redemption_cost(row["name"])
     return rows
 
 
@@ -114,13 +115,17 @@ def validate_cart(conn, cart):
     required = defaultdict(Decimal)
     lines = []
     subtotal = Decimal(0)
+    points_redeemed = 0
     for line in cart:
         if not isinstance(line, dict):
             raise OrderError("Invalid order line.")
         item_id, qty = line.get("id"), line.get("quantity")
         choices = line.get("selections", [])
+        redeem = line.get("redeem", False)
         if type(item_id) is not int or type(qty) is not int or not 1 <= qty <= 20:
             raise OrderError("Item quantities must be between 1 and 20.")
+        if type(redeem) is not bool:
+            raise OrderError("Invalid order line.")
         if not isinstance(choices, list) or any(type(i) is not int for i in choices):
             raise OrderError("Invalid meal choices.")
         item = menu.get(item_id)
@@ -151,18 +156,26 @@ def validate_cart(conn, cart):
             for recipe in recipes:
                 required[recipe["id"]] += Decimal(str(recipe["quantity"])) * qty
         price = money(item["price"])
+        entry = {
+            "id": item_id,
+            "name": item["name"],
+            "quantity": qty,
+            "selections": choices,
+            "choice_names": [menu[i]["name"] for i in choices],
+        }
+        if redeem:
+            # A redeemed meal is free; the points are checked and spent at checkout.
+            cost = rewards.redemption_cost(item["name"])
+            if cost is None:
+                raise OrderError(
+                    "Only bowls, plates, and bigger plates can be redeemed with points."
+                )
+            points_redeemed += cost * qty
+            price = Decimal(0)
+            entry.update(redeemed=True, points_cost=cost * qty)
         subtotal += price * qty
-        lines.append(
-            {
-                "id": item_id,
-                "name": item["name"],
-                "quantity": qty,
-                "selections": choices,
-                "choice_names": [menu[i]["name"] for i in choices],
-                "unit_price": str(price),
-                "line_total": str(money(price * qty)),
-            }
-        )
+        entry.update(unit_price=str(money(price)), line_total=str(money(price * qty)))
+        lines.append(entry)
     for inventory_id, needed in required.items():
         stock = conn.execute(
             """SELECT ItemName AS name, Quantity AS quantity, Active AS active
@@ -174,12 +187,29 @@ def validate_cart(conn, cart):
                 "There is not enough stock for this order. Please reduce quantities or choose another item."
             )
     tax = money(subtotal * TAX_RATE)
-    return {
+    receipt = {
         "lines": lines,
         "subtotal": str(money(subtotal)),
         "tax": str(tax),
         "total": str(money(subtotal + tax)),
-    }, required
+    }
+    if points_redeemed:
+        receipt["points_redeemed"] = points_redeemed
+    return receipt, required
+
+
+def check_redemption(conn, receipt, customer_id):
+    """Require a signed-in customer with enough points for the cart's redeemed meals."""
+    needed = receipt.get("points_redeemed", 0)
+    if not needed:
+        return
+    if not customer_id:
+        raise OrderError("Log in to redeem your points for a free meal.")
+    points = rewards.balance(conn, customer_id)
+    if points is None or points < needed:
+        raise OrderError(
+            f"Redeeming this order needs {needed:,} points. You have {points or 0:,}."
+        )
 
 
 def checkout(cart, customer_id, checkout_key, browser_key, expected_total):
@@ -203,6 +233,11 @@ def checkout(cart, customer_id, checkout_key, browser_key, expected_total):
             raise OrderError(
                 "Menu prices changed. Review your updated total before placing the order."
             )
+        check_redemption(conn, receipt, customer_id)
+        if receipt.get("points_redeemed") and (
+            rewards.spend(conn, customer_id, receipt["points_redeemed"]) is None
+        ):
+            raise OrderError("You no longer have enough points for this order.")
         order_id = conn.execute(
             "SELECT COALESCE(MAX(OrderID),0)+1 AS id FROM Orders"
         ).fetchone()["id"]
@@ -243,6 +278,8 @@ def checkout(cart, customer_id, checkout_key, browser_key, expected_total):
             # Earned on the pre-tax subtotal, in this transaction, so a failed order
             # awards nothing and a retried checkout replays the stored receipt above.
             receipt["rewards"] = rewards.award(conn, customer_id, receipt["subtotal"])
+            if receipt.get("points_redeemed"):
+                receipt["rewards"]["points_redeemed"] = receipt["points_redeemed"]
             points_earned = receipt["rewards"]["points_earned"]
         conn.execute(
             """INSERT INTO customer_web_order
