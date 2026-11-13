@@ -60,6 +60,10 @@ backend will finish the order status for kitchen staff (vishanth)
 frontend working on kiosk editable orders (madelyn)
 frontend will make a separate page for kitchen staff (madyln)
 max will help in frontend for rewards
+will add another option for payment - points
+backend needs to store payment information
+frontend will have a manager view to evaluate the payment information distribution
+
 
 
 
