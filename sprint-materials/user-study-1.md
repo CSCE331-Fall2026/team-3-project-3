@@ -25,6 +25,9 @@
   - Would be helpful to log what type of payment the customer was usign
 - Observed behavior (hesitations, errors, friction): only struggle was finding each item on page but understood what page to go to
 
+### Participant C — [cashier] (session run by: [JP])
+
+
 ## Proposed Design Moves (prioritized)
 | Priority | Proposed change | Evidence / justification | Sprint impact |
 |----------|-----------------|--------------------------|---------------|
