@@ -11,6 +11,12 @@ const currency = value => new Intl.NumberFormat('en-US', {
   currency: 'USD'
 }).format(value);
 
+// Format a points count with thousands separators.
+const formatPoints = value => Number(value).toLocaleString('en-US');
+
+// Return whole points for a pre-tax subtotal, matching the server (partial points dropped).
+const pointsFor = (subtotal, rate) => Math.floor(Math.round(Number(subtotal) * 100) * rate / 100);
+
 // Convert menu names to title case.
 const title = text => text.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 
@@ -108,11 +114,47 @@ async function loadIdentity() {
   }
   state.guest = data.guest;
   $('identity').textContent = data.customer ?
-    `${data.customer.full_name} · ${data.customer.points} points` : data.guest ?
-    'Ordering as a guest' : 'Welcome to Panda';
+    `${data.customer.full_name} · ${data.customer.tier} · ${formatPoints(data.customer.points)} points` :
+    data.guest ? 'Ordering as a guest' : 'Welcome to Panda';
   $('account-button').textContent = data.customer ? 'Sign out' : 'Log in';
+  renderRewards();
   if (!data.customer && !data.guest) showWelcome();
 }
+// Show the signed-in customer's status, balance, and progress, or a sign-in prompt for guests.
+function renderRewards() {
+  const customer = state.customer;
+  $('rewards').hidden = !customer;
+  $('rewards-guest').hidden = !!customer;
+  if (customer) {
+    $('rewards-tier').textContent = customer.tier;
+    $('rewards-points').textContent = formatPoints(customer.points);
+    $('rewards-rate').textContent =
+      `You earn ${customer.points_per_dollar} points for every $1 spent before tax.`;
+    const spent = Number(customer.lifetime_spend);
+    if (customer.next_tier) {
+      const goal = spent + Number(customer.spend_to_next_tier);
+      $('rewards-progress').hidden = false;
+      $('rewards-progress').max = goal;
+      $('rewards-progress').value = spent;
+      $('rewards-next').textContent =
+        `Spend ${currency(customer.spend_to_next_tier)} more to reach ${customer.next_tier} ` +
+        `(${currency(spent)} of ${currency(goal)}).`;
+    } else {
+      $('rewards-progress').hidden = true;
+      $('rewards-next').textContent = `You've reached our top status. ${currency(spent)} spent.`;
+    }
+  }
+  renderPointsEstimate();
+}
+
+// Show how many points the current quote will earn for a signed-in customer.
+function renderPointsEstimate() {
+  const show = !!(state.customer && state.quote);
+  $('points-row').hidden = !show;
+  if (show) $('points-estimate').textContent =
+    '+' + formatPoints(pointsFor(state.quote.subtotal, state.customer.points_per_dollar));
+}
+
 const categoryOrder = ['Meals', 'Entrees', 'Sides', 'Appetizers', 'Drinks', 'Extras'];
 
 // Fetch menu items and update loading or error feedback.
@@ -279,6 +321,7 @@ async function renderCart() {
   if (!state.cart.length) {
     $('cart-lines').append(node('p',
       'Your next favorite is waiting. Add something delicious to get started.', 'empty-cart'));
+    $('review-order').textContent = 'Review order';
     $('cart-status').textContent = '';
     return;
   }
@@ -335,6 +378,7 @@ async function renderCart() {
     if (revision !== state.revision) return;
     state.quote = quote;
     for (const key of ['subtotal', 'tax', 'total']) $(key).textContent = currency(quote[key]);
+    renderPointsEstimate();
     $('cart-totals').hidden = false;
     $('cart-status').textContent = '';
     $('review-order').disabled = false;
@@ -356,6 +400,9 @@ $('review-order').addEventListener('click', () => {
       ));
   }
   $('checkout-summary').append(node('strong', 'Total including tax: ' + currency(quote.total)));
+  if (state.customer) $('checkout-summary').append(node('p',
+    `You'll earn ${formatPoints(pointsFor(quote.subtotal, state.customer.points_per_dollar))} ` +
+    `rewards points (${state.customer.points_per_dollar} per $1 before tax).`, 'earn-note'));
   $('checkout-status').textContent = '';
   $('place-order').textContent = state.pending ? 'Retry confirmation' : 'Place order';
   $('checkout-dialog').showModal();
@@ -383,7 +430,16 @@ $('place-order').addEventListener('click', async () => {
     $('checkout-dialog').close();
     $('receipt-message').textContent =
       `Order #${receipt.order_id} has been placed. Your total is ${currency(receipt.total)}. Please pay at the counter.`;
+    const reward = receipt.rewards;
+    const previousTier = state.customer?.tier;
+    $('receipt-rewards').hidden = !reward;
+    if (reward) $('receipt-rewards').textContent =
+      `You earned ${formatPoints(reward.points_earned)} points. ` +
+      `Your balance is ${formatPoints(reward.points_balance)} points.` +
+      (previousTier && reward.tier !== previousTier ? ` Congratulations, you're now ${reward.tier}!` : '');
     $('receipt-dialog').showModal();
+    if (reward) loadIdentity().catch(() => {
+      /* The header refreshes on the next page load. */ });
     renderMenu();
     renderCart();
   } catch (error) {
@@ -435,6 +491,7 @@ for (const button of document.querySelectorAll('[data-close]')) button.addEventL
 $('checkout-dialog').addEventListener('cancel', event => {
   if (state.busy) event.preventDefault();
 });
+$('rewards-login').addEventListener('click', showWelcome);
 $('search').addEventListener('input', renderMenu);
 $('retry-menu').addEventListener('click', loadMenu);
 loadIdentity().catch(error => {
@@ -471,6 +528,8 @@ async function loadHistory() {
           ));
       }
       card.append(node('p', 'Original total: ' + currency(order.receipt.total)));
+      if (order.receipt.rewards) card.append(node('p',
+        `Earned ${formatPoints(order.receipt.rewards.points_earned)} points`, 'earned'));
       const button = node('button', 'Reorder', 'button');
       button.disabled = !!state.pending || state.busy;
       button.addEventListener('click', async () => {

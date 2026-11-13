@@ -63,11 +63,25 @@
             <span id="cart-count">0 items</span>
           </div>
           <p class="muted">Made just the way you like it.</p>
+          <section id="rewards" class="rewards" aria-labelledby="rewards-title" hidden>
+            <p class="eyebrow">PANDA REWARDS</p>
+            <div class="rewards-summary">
+              <h3 id="rewards-title"><span class="sr-only">Rewards status: </span><span id="rewards-tier"></span></h3>
+              <p class="rewards-points"><strong id="rewards-points"></strong> points</p>
+            </div>
+            <p id="rewards-rate" class="muted"></p>
+            <progress id="rewards-progress" aria-labelledby="rewards-next" max="1" value="0"></progress>
+            <p id="rewards-next" class="muted"></p>
+          </section>
+          <p id="rewards-guest" class="rewards-guest" hidden>
+            <button id="rewards-login" class="link-button" type="button">Log in</button> to earn rewards points on every order.
+          </p>
           <div id="cart-lines"></div>
           <div id="cart-totals" hidden>
             <div><span>Subtotal</span><span id="subtotal"></span></div>
             <div><span>Tax (8.25%)</span><span id="tax"></span></div>
             <div class="total"><strong>Total</strong><strong id="total"></strong></div>
+            <div id="points-row" class="points-row" hidden><span>Points you'll earn</span><span id="points-estimate"></span></div>
           </div>
           <p id="cart-status" role="status" class="muted"></p>
           <button id="review-order" class="button wide" disabled>Review order</button>
@@ -128,6 +142,7 @@
       <p class="eyebrow">THANK YOU FOR ORDERING</p>
       <h2 id="receipt-title">You're all set!</h2>
       <p id="receipt-message"></p>
+      <p id="receipt-rewards" class="receipt-rewards" hidden></p>
       <button class="button wide" data-close="receipt-dialog">Back to menu</button>
     </dialog>
   </body>
