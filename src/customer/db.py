@@ -132,19 +132,23 @@ def validate_cart(conn, cart):
         if not item or not item["available"]:
             raise OrderError("An item is no longer available. Please refresh the menu.")
         count = item["entree_count"]
-        if len(choices) != (count + 1 if count else 0):
-            raise OrderError("Choose one side and the included number of entrees.")
-        for slot, selected in enumerate(choices):
+        if (not count and choices) or (count and not 2 <= len(choices) <= 50):
+            raise OrderError("Meals need one side and one entree, with at most 50 components.")
+        included = {"Sides": 1, "Entrees": count}
+        selected_counts = {"Sides": 0, "Entrees": 0}
+        extras = Decimal(0)
+        for selected in choices:
             option = menu.get(selected)
-            category = "Sides" if slot == 0 else "Entrees"
-            if (
-                not option
-                or not option["available"]
-                or option["category"] != category
-                or "SOUP" in option["name"].upper()
-                or option["entree_count"]
-            ):
+            if (not option or not option["available"]
+                or option["category"] not in included
+                or "SOUP" in option["name"].upper() or option["entree_count"]):
                 raise OrderError("One of your meal choices is unavailable.")
+            category = option["category"]
+            selected_counts[category] += 1
+            if selected_counts[category] > included[category]:
+                extras += money(option["price"])
+        if count and not all(selected_counts.values()):
+            raise OrderError("Meals need at least one side and one entree.")
         for component in [item_id, *choices]:
             recipes = conn.execute(
                 """SELECT InventoryID AS id, QuantityRequired AS quantity
@@ -155,7 +159,7 @@ def validate_cart(conn, cart):
                 raise OrderError("An item is missing its inventory recipe.")
             for recipe in recipes:
                 required[recipe["id"]] += Decimal(str(recipe["quantity"])) * qty
-        price = money(item["price"])
+        price = money(item["price"]) + extras
         entry = {
             "id": item_id,
             "name": item["name"],
@@ -164,14 +168,14 @@ def validate_cart(conn, cart):
             "choice_names": [menu[i]["name"] for i in choices],
         }
         if redeem:
-            # A redeemed meal is free; the points are checked and spent at checkout.
+            # Points cover the base meal; extra portions are charged separately.
             cost = rewards.redemption_cost(item["name"])
             if cost is None:
                 raise OrderError(
                     "Only bowls, plates, and bigger plates can be redeemed with points."
                 )
             points_redeemed += cost * qty
-            price = Decimal(0)
+            price = extras
             entry.update(redeemed=True, points_cost=cost * qty)
         subtotal += price * qty
         entry.update(unit_price=str(money(price)), line_total=str(money(price * qty)))

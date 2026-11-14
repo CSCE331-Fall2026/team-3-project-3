@@ -173,7 +173,7 @@ def test_checkout_persists_components_stock_and_retries(client):
         plate(0),
         plate(21),
         [{"id": True, "quantity": 1}],
-        [{"id": 1, "quantity": 1, "selections": [2, 3]}],
+        [{"id": 1, "quantity": 1, "selections": [2]}],
         [{"id": 1, "quantity": 1, "selections": [3, 3, 3]}],
         [{"id": 1, "quantity": 1, "selections": [7, 3, 3]}],
         [{"id": 5, "quantity": 1}],
@@ -441,3 +441,23 @@ def test_history_empty_and_newest_first(client):
         second["order_id"],
         first["order_id"],
     ]
+
+
+@pytest.mark.parametrize("choices, price", [([2, 3], "11.00"),
+    ([2, 2, 3, 3, 3], "22.50"), ([3, 2, 3], "11.00")])
+def test_edited_meal_prices(database, choices, price):
+    """Edited meals keep their base price and charge for extra portions."""
+    with db.connect() as conn:
+        quote, _ = db.validate_cart(conn, [{"id": 1, "quantity": 1, "selections": choices}])
+        assert quote["lines"][0]["unit_price"] == price
+
+
+def test_redeemed_edited_meal_charges_only_extras(database):
+    """Points cover the included meal; added portions are still paid."""
+    with db.connect() as conn:
+        quote, required = db.validate_cart(conn, [{"id": 1, "quantity": 2,
+            "selections": [2, 2, 3, 3, 3], "redeem": True}])
+        assert quote["lines"][0]["unit_price"] == "11.50"
+        assert quote["subtotal"] == "23.00"
+        assert required[2] == 4
+        assert required[3] == 6

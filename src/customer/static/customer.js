@@ -316,7 +316,7 @@ function renderRedeem() {
     `You have ${formatPoints(state.customer.points)} points` +
     (available !== state.customer.points ?
       ` (${formatPoints(Math.max(available, 0))} left after the meals in your cart).` : '.') +
-    ' Redeemed meals are free; points are spent when you place your order.';
+    ' Points cover the base meal; extra portions cost more. Points are spent when you place your order.';
 }
 
 // Open the meal builder with one side and the required entrees.
@@ -354,6 +354,66 @@ function buildMeal(item, redeem = false) {
     event.preventDefault();
     const selections = [...new FormData(event.currentTarget).values()].map(Number);
     addLine(item, selections, redeem);
+    $('meal-dialog').close();
+  };
+  $('meal-dialog').showModal();
+}
+
+// Work on a copy until the customer saves the edited meal.
+function editMeal(item, line) {
+  if (state.pending) return;
+  const selections = [...line.selections];
+  $('meal-title').textContent = 'Edit your ' + title(item.name);
+  $('meal-submit').textContent = 'Save changes';
+  function render() {
+    $('meal-choices').replaceChildren();
+    const included = {Sides: 1, Entrees: item.entree_count};
+    let extras = 0;
+    selections.forEach((id, index) => {
+      const choice = state.items.find(i => i.id === id);
+      const category = choice?.category;
+      const extra = included[category] > 0 ? 0 : Number(choice?.price || 0);
+      included[category]--;
+      extras += extra;
+      const row = node('div', undefined, 'line-controls');
+      row.append(node('span', title(choice?.name || 'Unavailable item') +
+        (extra ? ' (+' + currency(extra) + ')' : '')));
+      const remove = node('button', 'Remove');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', 'Remove ' + title(choice?.name || 'component'));
+      remove.disabled = selections.filter(selected =>
+        state.items.find(i => i.id === selected)?.category === category).length <= 1;
+      remove.addEventListener('click', () => { selections.splice(index, 1); render(); });
+      row.append(remove);
+      $('meal-choices').append(row);
+    });
+    $('meal-choices').append(node('p', 'Meal price: ' + currency(
+      (line.redeem ? 0 : Number(item.price)) + extras) +
+      (line.redeem ? ' + ' + formatPoints(item.redeem_points) + ' points' : '')));
+    for (const category of ['Sides', 'Entrees']) {
+      const label = node('label', 'Add ' + (category === 'Sides' ? 'side ' : 'entree '));
+      const select = node('select');
+      for (const choice of state.items.filter(i => i.category === category && i.available &&
+        !i.entree_count && !i.name.includes('SOUP'))) {
+        const option = node('option', title(choice.name) + ' (' + currency(choice.price) + ')');
+        option.value = choice.id;
+        select.append(option);
+      }
+      const add = node('button', '+ Add');
+      add.type = 'button';
+      add.disabled = !select.options.length || selections.length >= 50;
+      add.addEventListener('click', () => { selections.push(Number(select.value)); render(); });
+      label.append(select, add);
+      $('meal-choices').append(label);
+    }
+  }
+  render();
+  $('meal-form').onsubmit = event => {
+    event.preventDefault();
+    if (state.pending || !state.cart.includes(line)) return;
+    line.selections = [...selections];
+    persist();
+    renderCart();
     $('meal-dialog').close();
   };
   $('meal-dialog').showModal();
@@ -401,7 +461,7 @@ async function renderCart() {
     const choices = (line.selections || []).map(id => title(state.items.find(i => i.id === id)
       ?.name || 'Menu item #' + id));
     if (choices.length) row.append(node('p', choices.join(' / ')));
-    if (line.redeem) row.append(node('p', `Free · redeemed for ${formatPoints(linePoints(line))} points`,
+    if (line.redeem) row.append(node('p', `Redeemed for ${formatPoints(linePoints(line))} points · extras charged separately`,
       'redeem-note'));
     const controls = node('div', undefined, 'line-controls');
     for (const [text, delta] of [
@@ -422,6 +482,13 @@ async function renderCart() {
       });
       controls.append(button);
       if (delta < 0) controls.append(node('span', String(line.quantity)));
+    }
+    if (item?.entree_count) {
+      const edit = node('button', 'Edit');
+      edit.disabled = !!state.pending;
+      edit.setAttribute('aria-label', 'Edit ' + title(item.name));
+      edit.addEventListener('click', () => editMeal(item, line));
+      controls.append(edit);
     }
     const remove = node('button', 'Remove', 'remove');
     remove.disabled = !!state.pending;
@@ -473,7 +540,7 @@ $('review-order').addEventListener('click', () => {
   $('checkout-summary').replaceChildren();
   for (const line of quote.lines) {
     $('checkout-summary').append(node('p',
-      `${line.quantity} × ${title(line.name)} — ${line.redeemed ? `Free (${formatPoints(line.points_cost)} points)` : currency(line.line_total)}${line.choice_names.length ? '\n' + line.choice_names.map(title).join(' / ') : ''}`
+      `${line.quantity} × ${title(line.name)} — ${line.redeemed ? `${currency(line.line_total)} + ${formatPoints(line.points_cost)} points` : currency(line.line_total)}${line.choice_names.length ? '\n' + line.choice_names.map(title).join(' / ') : ''}`
       ));
   }
   $('checkout-summary').append(node('strong', 'Total including tax: ' + currency(quote.total)));
