@@ -367,29 +367,58 @@ function editMeal(item, line) {
   $('meal-submit').textContent = 'Save changes';
   function render() {
     $('meal-choices').replaceChildren();
-    const included = {Sides: 1, Entrees: item.entree_count};
-    let extras = 0;
+    const price = node('p');
+    // Recalculate extras without rebuilding the choices or moving keyboard focus.
+    function updatePrice() {
+      const included = {Sides: 1, Entrees: item.entree_count};
+      let extras = 0;
+      for (const id of selections) {
+        const choice = state.items.find(i => i.id === id);
+        if (!(included[choice?.category] > 0)) extras += Number(choice?.price || 0);
+        included[choice?.category]--;
+      }
+      price.textContent = 'Meal price: ' + currency(
+        (line.redeem ? 0 : Number(item.price)) + extras) +
+        (line.redeem ? ' + ' + formatPoints(item.redeem_points) + ' points' : '');
+    }
+    const portions = {Sides: 0, Entrees: 0};
     selections.forEach((id, index) => {
       const choice = state.items.find(i => i.id === id);
       const category = choice?.category;
-      const extra = included[category] > 0 ? 0 : Number(choice?.price || 0);
-      included[category]--;
-      extras += extra;
-      const row = node('div', undefined, 'line-controls');
-      row.append(node('span', title(choice?.name || 'Unavailable item') +
-        (extra ? ' (+' + currency(extra) + ')' : '')));
+      const field = node('fieldset', undefined, 'choice-field');
+      const portion = (category === 'Sides' ? 'Side ' : 'Entree ') + ++portions[category];
+      field.append(node('legend', 'Change ' + portion.toLowerCase()));
+      const options = node('div', undefined, 'choice-options');
+      for (const option of state.items.filter(i => i.id === id ||
+        (i.category === category && i.available && !i.entree_count &&
+          !i.name.includes('SOUP')))) {
+        const label = node('label', undefined, 'choice-option');
+        const input = node('input');
+        input.type = 'radio';
+        input.name = 'edit-choice-' + index;
+        input.value = option.id;
+        input.checked = option.id === id;
+        input.required = true;
+        input.disabled = !option.available;
+        input.addEventListener('change', () => {
+          selections[index] = option.id;
+          updatePrice();
+        });
+        label.append(photo(option), input, document.createTextNode(' ' + title(option.name) +
+          (!option.available ? ' (unavailable)' : '')));
+        options.append(label);
+      }
       const remove = node('button', 'Remove');
       remove.type = 'button';
-      remove.setAttribute('aria-label', 'Remove ' + title(choice?.name || 'component'));
+      remove.setAttribute('aria-label', 'Remove ' + portion.toLowerCase());
       remove.disabled = selections.filter(selected =>
         state.items.find(i => i.id === selected)?.category === category).length <= 1;
       remove.addEventListener('click', () => { selections.splice(index, 1); render(); });
-      row.append(remove);
-      $('meal-choices').append(row);
+      field.append(options, remove);
+      $('meal-choices').append(field);
     });
-    $('meal-choices').append(node('p', 'Meal price: ' + currency(
-      (line.redeem ? 0 : Number(item.price)) + extras) +
-      (line.redeem ? ' + ' + formatPoints(item.redeem_points) + ' points' : '')));
+    updatePrice();
+    $('meal-choices').append(price);
     for (const category of ['Sides', 'Entrees']) {
       const label = node('label', 'Add ' + (category === 'Sides' ? 'side ' : 'entree '));
       const select = node('select');
@@ -410,8 +439,10 @@ function editMeal(item, line) {
   render();
   $('meal-form').onsubmit = event => {
     event.preventDefault();
-    if (state.pending || !state.cart.includes(line)) return;
-    line.selections = [...selections];
+    const index = state.cart.indexOf(line);
+    if (state.pending || index === -1) return;
+    // Replace the original meal so saving never leaves an unedited copy in the cart.
+    state.cart.splice(index, 1, {...line, selections: [...selections]});
     persist();
     renderCart();
     $('meal-dialog').close();
