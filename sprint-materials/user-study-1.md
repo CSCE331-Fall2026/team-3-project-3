@@ -34,6 +34,13 @@
 
 ### Participant C — [cashier] (session run by: [JP])
 
+### Participant D — [cashier] (session run by: [Vishanth])
+- Likert ratings: Strongly Agree, Agree, Agree, Disagree, Agree, Agree
+- Notable quotes:
+  - Doesn't automatically logout for the next person
+  - No choice between dine-in or take-out
+- Observed behavior (hesitations, errors, friction): The main problem was there not being an option for dine-in or take-out, automatic sign outs are also a nice to have add on
+
 ### Participant E — [cashier] (session run by: [Max])
 - Likert ratings: Strongly Agree, Agree, Strongly Agree, Neutral, Agree, Agree.
 concerns and comments:
@@ -47,3 +54,4 @@ concerns and comments:
 | 1 |Add edit button to bowls for customers | Customers stated that they would like to be able to edit bowls once added to cart | One story will be to edit bowls, will have mimimal impact on the overall design|
 | 2 | Add payment option on cashier and customer interface | Cashier participants stated it would be helpful to select a payment type | Add payment option button on both cashier and customer interfaces |
 | 3 | Add dietary information | TA stated that dietary information could be helpful for customers during code demo | Need to tag menu items with dietary information and then display that information for customers |
+| 4 | Add a dine-in or take-out choice to the kiosk | Customer had no option for dine-in or take-out and stated it was needed for a kiosk| One new choice at the start or at checkout saved with the order |
