@@ -34,6 +34,12 @@
 
 ### Participant C — [cashier] (session run by: [JP])
 
+### Participant E — [cashier] (session run by: [Max])
+- Likert ratings: Strongly Agree, Agree, Strongly Agree, Neutral, Agree, Agree.
+concerns and comments:
+  - the scrollable entrees bar only scrollable when select the bar (which greatly frustrated user)
+  - someone bricked the website as i was doing the study and she was unable to order anything
+  - thought the plate on as background image looked tacky
 
 ## Proposed Design Moves (prioritized)
 | Priority | Proposed change | Evidence / justification | Sprint impact |
