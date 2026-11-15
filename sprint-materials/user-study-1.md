@@ -40,4 +40,4 @@
 |----------|-----------------|--------------------------|---------------|
 | 1 |Add edit button to bowls for customers | Customers stated that they would like to be able to edit bowls once added to cart | One story will be to edit bowls, will have mimimal impact on the overall design|
 | 2 | Add payment option on cashier and customer interface | Cashier participants stated it would be helpful to select a payment type | Add payment option button on both cashier and customer interfaces |
-| 3 |  |  |  |
+| 3 | Add dietary information | TA stated that dietary information could be helpful for customers during code demo | Need to tag menu items with dietary information and then display that information for customers |
