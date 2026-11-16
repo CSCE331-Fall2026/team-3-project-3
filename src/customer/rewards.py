@@ -3,7 +3,7 @@
 from decimal import ROUND_FLOOR, Decimal
 
 # Points needed to redeem one free meal, by menu item name. Change the costs here.
-REDEMPTION_POINTS = {"BOWL": 100, "PLATE": 250, "BIGGER PLATE": 500}
+REDEMPTION_POINTS = {"BOWL": 1000, "PLATE": 2500, "BIGGER PLATE": 5000}
 
 
 def redemption_cost(name):
