@@ -20,6 +20,7 @@ from flask import Flask, jsonify, render_template, request, session
 
 from .customer import db as customer_db
 from .customer.app import bp as customer_bp
+from .kitchen.views import bp as kitchen_bp
 from .staff.views import bp as staff_bp
 
 
@@ -40,6 +41,7 @@ def create_app(test_config=None):
         GOOGLE_CLIENT_SECRET=os.environ.get("GOOGLE_CLIENT_SECRET"),
         GOOGLE_REDIRECT_URI=os.environ.get("GOOGLE_REDIRECT_URI"),
         MANAGER_PIN=os.environ.get("MANAGER_PIN", "1234"),
+        KITCHEN_PIN=os.environ.get("KITCHEN_PIN"),
     )
     if test_config:
         app.config.update(test_config)
@@ -95,11 +97,14 @@ def create_app(test_config=None):
         if not is_static and (
             request.path == "/"
             or request.path == "/staff"
-            or request.path.startswith(("/api", "/auth", "/cashier", "/manager"))
+            or request.path.startswith(
+                ("/api", "/auth", "/cashier", "/manager", "/kitchen")
+            )
         ):
             response.headers["Cache-Control"] = "no-store"
         return response
 
     app.register_blueprint(customer_bp)
     app.register_blueprint(staff_bp)
+    app.register_blueprint(kitchen_bp)
     return app

@@ -1,0 +1,164 @@
+"""Kitchen order queue: read tracked orders and change their status."""
+
+from ..customer import db as customer_db
+
+# Allowed changes. Each status may also step back one stage to undo a mis-tap, and
+# pending may jump straight to finished for quick items like drinks.
+TRANSITIONS = {
+    "pending": {"working", "finished"},
+    "working": {"pending", "finished"},
+    "finished": {"working"},
+}
+ACTIVE_STATUSES = ("pending", "working")
+
+
+class KitchenError(ValueError):
+    """A status change that is not allowed; the message is safe to show staff."""
+
+
+class OrderNotTracked(LookupError):
+    """The order has no kitchen status (it does not exist or predates tracking)."""
+
+
+def statuses():
+    """Return every status in display order."""
+    with customer_db.connect() as conn:
+        return conn.execute(
+            """SELECT status_code AS code, display_name AS name, sort_order
+            FROM order_status ORDER BY sort_order"""
+        ).fetchall()
+
+
+_ORDER_FIELDS = """
+    k.order_id, k.status_code AS status, k.updated_at,
+    o.OrderDate + o.OrderTime AS placed_at, o.Total AS total,
+    CASE WHEN w.order_id IS NULL THEN 'cashier' ELSE 'kiosk' END AS source,
+    GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (LOCALTIMESTAMP - (o.OrderDate + o.OrderTime)))
+        / 60))::INTEGER AS minutes_waiting
+"""
+_ORDER_JOINS = """
+    FROM kitchen_order k
+    JOIN Orders o ON o.OrderID = k.order_id
+    LEFT JOIN customer_web_order w ON w.order_id = k.order_id
+"""
+
+
+def _with_items(conn, rows):
+    """Attach each order's items and meal choices, and format values for JSON."""
+    if not rows:
+        return []
+    ids = [row["order_id"] for row in rows]
+    lines = conn.execute(
+        """SELECT oi.OrderID AS order_id, oi.OrderItemID AS line_id,
+            m.MenuItemName AS name, oi.Qty AS quantity
+        FROM OrderItem oi JOIN MenuItem m ON m.MenuItemID = oi.MenuItemID
+        WHERE oi.OrderID = ANY(%s)
+        ORDER BY oi.OrderItemID""",
+        (ids,),
+    ).fetchall()
+    choices = conn.execute(
+        """SELECT s.OrderItemID AS line_id, m.MenuItemName AS name, s.Qty AS quantity
+        FROM OrderItemSelection s
+        JOIN OrderItem oi ON oi.OrderItemID = s.OrderItemID
+        JOIN MenuItem m ON m.MenuItemID = s.MenuItemID
+        WHERE oi.OrderID = ANY(%s)
+        ORDER BY s.OrderItemID, m.MenuItemName""",
+        (ids,),
+    ).fetchall()
+    by_line = {}
+    for choice in choices:
+        by_line.setdefault(choice["line_id"], []).append(
+            {"name": choice["name"], "quantity": choice["quantity"]}
+        )
+    by_order = {}
+    for line in lines:
+        by_order.setdefault(line["order_id"], []).append(
+            {
+                "name": line["name"],
+                "quantity": line["quantity"],
+                "choices": by_line.get(line["line_id"], []),
+            }
+        )
+    return [
+        {
+            "order_id": row["order_id"],
+            "status": row["status"],
+            "source": row["source"],
+            "placed_at": row["placed_at"].isoformat(),
+            "updated_at": row["updated_at"].isoformat(),
+            "minutes_waiting": row["minutes_waiting"],
+            "total": str(row["total"]),
+            "items": by_order.get(row["order_id"], []),
+        }
+        for row in rows
+    ]
+
+
+def active_orders(status=None):
+    """Return pending and working orders (or one of them), oldest first."""
+    wanted = [status] if status else list(ACTIVE_STATUSES)
+    if any(code not in ACTIVE_STATUSES for code in wanted):
+        raise KitchenError("Filter by pending or working.")
+    with customer_db.connect() as conn:
+        rows = conn.execute(
+            f"""SELECT {_ORDER_FIELDS} {_ORDER_JOINS}
+            WHERE k.status_code = ANY(%s)
+            ORDER BY o.OrderDate, o.OrderTime, k.order_id""",
+            (wanted,),
+        ).fetchall()
+        return _with_items(conn, rows)
+
+
+def recent_finished(minutes=15):
+    """Return orders finished within the last few minutes, newest first."""
+    with customer_db.connect() as conn:
+        rows = conn.execute(
+            f"""SELECT {_ORDER_FIELDS} {_ORDER_JOINS}
+            WHERE k.status_code = 'finished'
+              AND k.updated_at >= now() - make_interval(mins => %s)
+            ORDER BY k.updated_at DESC, k.order_id DESC""",
+            (minutes,),
+        ).fetchall()
+        return _with_items(conn, rows)
+
+
+def order(order_id):
+    """Return one tracked order, or raise OrderNotTracked."""
+    with customer_db.connect() as conn:
+        rows = conn.execute(
+            f"SELECT {_ORDER_FIELDS} {_ORDER_JOINS} WHERE k.order_id = %s",
+            (order_id,),
+        ).fetchall()
+        if not rows:
+            raise OrderNotTracked(order_id)
+        return _with_items(conn, rows)[0]
+
+
+def set_status(order_id, status):
+    """Change an order's status and log it in one transaction; return the order."""
+    if status not in TRANSITIONS:
+        raise KitchenError("Unknown status.")
+    with customer_db.connect() as conn:
+        current = conn.execute(
+            "SELECT status_code FROM kitchen_order WHERE order_id = %s FOR UPDATE",
+            (order_id,),
+        ).fetchone()
+        if not current:
+            raise OrderNotTracked(order_id)
+        if current["status_code"] != status:
+            if status not in TRANSITIONS[current["status_code"]]:
+                raise KitchenError(
+                    f"An order cannot go from {current['status_code']} to {status}."
+                )
+            conn.execute(
+                """UPDATE kitchen_order SET status_code = %s, updated_at = now()
+                WHERE order_id = %s""",
+                (status, order_id),
+            )
+            conn.execute(
+                """INSERT INTO kitchen_order_history (order_id, status_code)
+                VALUES (%s, %s)""",
+                (order_id, status),
+            )
+        conn.commit()
+    return order(order_id)
