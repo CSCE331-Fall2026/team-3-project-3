@@ -39,14 +39,14 @@
   - Would like photos on the cashier side
 - Observed behavior (hesitations, errors, friction): Struggled to edit bowls due to excessive steps
 
-### Participant D — [cashier] (session run by: [Vishanth])
+### Participant D — [customer] (session run by: [Vishanth])
 - Likert ratings: Strongly Agree, Agree, Agree, Disagree, Agree, Agree
 - Notable quotes:
   - Doesn't automatically logout for the next person
   - No choice between dine-in or take-out
 - Observed behavior (hesitations, errors, friction): The main problem was there not being an option for dine-in or take-out, automatic sign outs are also a nice to have add on
 
-### Participant E — [cashier] (session run by: [Max])
+### Participant E — [customer] (session run by: [Max])
 - Likert ratings: Strongly Agree, Agree, Strongly Agree, Neutral, Agree, Agree.
 concerns and comments:
   - the scrollable entrees bar only scrollable when select the bar (which greatly frustrated user)

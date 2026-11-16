@@ -64,13 +64,29 @@ will add another option for payment - points
 backend needs to store payment information
 frontend will have a manager view to evaluate the payment information distribution
 
-
-
-
-
 blockers:
 backend without blockers
 frontend (jp) no blockers
 frontend needs food tags in db in order to use them, and they need the kitchen staff status
 
+
+## Meeting 4 — Sprint Planning
+
+- **Date/time:** 2026-11-16, ~30 minutes
+- **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
+- **Absent:** Null
+
+**Decisions made and progress:**
+
+madelyn did editable bowls - similar to cashier interface one (works though)
+jp fixed points 1 2.5 5.0 points per order
+max will go work on rewards for frontend
+vishanth finished the rewards on the db
+vishanth working on kitchen staff
+shakir working on nutrional info
+all user studies completed
+
+
+**Blockers raised:**
+fontend on dev env until backend pushes to prod
 
