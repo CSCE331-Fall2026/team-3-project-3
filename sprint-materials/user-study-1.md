@@ -33,6 +33,11 @@
 - Observed behavior (hesitations, errors, friction): The only struggle was wanting to use rewards, but it isn't an option, so payment methods need to be added
 
 ### Participant C — [cashier] (session run by: [JP])
+- Likert ratings: Strongly Agree, Disagree, Agree, Agree, N/a, N/a
+- Notable quotes:
+  - Editing orders is unintuitive, and takes too many steps, doesn't give feedback
+  - Would like photos on the cashier side
+- Observed behavior (hesitations, errors, friction): Struggled to edit bowls due to excessive steps
 
 ### Participant D — [cashier] (session run by: [Vishanth])
 - Likert ratings: Strongly Agree, Agree, Agree, Disagree, Agree, Agree
