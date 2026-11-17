@@ -1,5 +1,9 @@
 # AI Use Disclosure
 
+## Menu nutrition and allergen data (Copilot)
+
+At the user's request, Copilot updated `generate_nutritional_value.py` to generate SQL that creates and populates a `Nutritional_value` table keyed to `MenuItem.MenuItemID` from `MenuItems.csv`. It stores each linked `MenuItemName` in the nutrition row and seeds a row for every current `MenuItem`. The nine allergen columns use direct labels `CONTAINS` or `DOES_NOT_CONTAIN`, and `is_gluten_free` uses `YES` or `NO`; `allergen_data_source` marks each row as `PANDA_OFFICIAL_PLUS_ESTIMATES` or `PROJECT_ESTIMATE`. Values from Panda Express's official nutrition/allergen table (https://www.pandaexpress.com/nutritioninformation, checked November 17, 2026) are distinguished from estimates. Estimates reuse base-item labels for smaller "CUB MEAL" portions, combine listed components for combo meals, and infer remaining items (including regional beverages) from their menu category and likely ingredients. Unlisted database items receive estimated no-allergen statuses and an estimated gluten-free status by default. Estimates are for a class demo only, are not verified ingredient claims, and must never be used for allergy or gluten-safety decisions. Panda warns shared preparation may expose any item to allergens and cannot guarantee an item is allergen-free. The generated SQL migrates old Boolean columns and prior NULL/UNKNOWN statuses to explicit values; allergen/gluten status columns are non-null after migration. Nutrition measurements not available in the CSV may still be NULL. The table preserves the CSV's `<1` dietary-fiber value with a separate marker. The generator resolves CSV names to menu IDs, reports CSV names absent from the database, and rejects duplicate matches. The generated SQL was validated locally but was not run against a database.
+
 ## Tool
 
 OpenAI Codex and Anthropic Claude were used as coding assistants during this work. Each section names the tool used.
