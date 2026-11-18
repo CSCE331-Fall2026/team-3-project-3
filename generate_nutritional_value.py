@@ -133,8 +133,8 @@ def allergen_key(menu_item: str) -> str:
     return aliases.get(name, name)
 
 
-def status_values(menu_item: str) -> tuple[str, ...]:
-    """Return direct statuses plus their source classification."""
+def status_values(menu_item: str) -> tuple[tuple[bool, ...], str]:
+    """Return allergen/gluten booleans plus their source classification."""
     key = allergen_key(menu_item)
     if key in ALLERGEN_FLAGS:
         flags = ALLERGEN_FLAGS[key]
@@ -172,15 +172,11 @@ def status_values(menu_item: str) -> tuple[str, ...]:
         flags = (False,) * len(ALLERGEN_COLUMNS)
         estimated = True
 
-    allergen_statuses = tuple(
-        "CONTAINS" if flag else "DOES_NOT_CONTAIN" for flag in flags
-    )
-    gluten_status = "NO" if flags[-1] else "YES"
     if estimated:
         source = "PROJECT_ESTIMATE"
     else:
         source = "PANDA_OFFICIAL_PLUS_ESTIMATES"
-    return (*allergen_statuses, gluten_status, source)
+    return (*flags, not flags[-1]), source
 
 
 def read_rows(csv_path: Path) -> list[tuple[str, ...]]:
@@ -216,7 +212,9 @@ def read_rows(csv_path: Path) -> list[tuple[str, ...]]:
                 else:
                     values.append(numeric_value(value, menu_item, source))
             values.append("TRUE" if fiber_is_less_than_1 else "FALSE")
-            values.extend(sql_string(status) for status in status_values(menu_item))
+            statuses, source = status_values(menu_item)
+            values.extend("TRUE" if status else "FALSE" for status in statuses)
+            values.append(sql_string(source))
             rows.append(tuple(values))
     return rows
 
@@ -230,7 +228,8 @@ def generate_sql(rows: list[tuple[str, ...]]) -> str:
     column_types = {
         "menuitemname": "TEXT",
         "dietary_fiber_is_less_than_1": "BOOLEAN",
-        **{column: "TEXT" for column in (*STATUS_COLUMNS, SOURCE_COLUMN)},
+        **{column: "BOOLEAN" for column in STATUS_COLUMNS},
+        SOURCE_COLUMN: "TEXT",
     }
     temp_columns = ",\n".join(
         f"    {column} {column_types.get(column, 'NUMERIC')}"
@@ -252,12 +251,21 @@ def generate_sql(rows: list[tuple[str, ...]]) -> str:
     status_migrations_parts = []
     for column in STATUS_COLUMNS:
         is_gluten_status = column == GLUTEN_FREE_COLUMN
-        true_value = "YES" if is_gluten_status else "CONTAINS"
-        false_value = "NO" if is_gluten_status else "DOES_NOT_CONTAIN"
-        fallback = "NO" if is_gluten_status else "DOES_NOT_CONTAIN"
+        true_values = (
+            "''YES'', ''ESTIMATED_YES'', ''TRUE'', ''CONTAINS'', ''ESTIMATED_CONTAINS''"
+            if is_gluten_status
+            else "''TRUE'', ''CONTAINS'', ''ESTIMATED_CONTAINS''"
+        )
+        false_values = (
+            "''NO'', ''ESTIMATED_NO'', ''FALSE'', ''DOES_NOT_CONTAIN'', "
+            "''ESTIMATED_DOES_NOT_CONTAIN''"
+            if is_gluten_status
+            else "''FALSE'', ''DOES_NOT_CONTAIN'', ''ESTIMATED_DOES_NOT_CONTAIN''"
+        )
+        fallback = "FALSE"
         status_migrations_parts.append(
             "ALTER TABLE Nutritional_value\n"
-            f"    ADD COLUMN IF NOT EXISTS {column} TEXT;\n"
+            f"    ADD COLUMN IF NOT EXISTS {column} BOOLEAN;\n"
             "DO $$\n"
             "BEGIN\n"
             "    IF EXISTS (\n"
@@ -265,26 +273,24 @@ def generate_sql(rows: list[tuple[str, ...]]) -> str:
             "        WHERE table_schema = current_schema()\n"
             "          AND table_name = 'nutritional_value'\n"
             f"          AND column_name = '{column}'\n"
-            "          AND data_type = 'boolean'\n"
+            "          AND data_type <> 'boolean'\n"
             "    ) THEN\n"
+            f"        ALTER TABLE Nutritional_value ALTER COLUMN {column} DROP DEFAULT;\n"
             "        EXECUTE 'ALTER TABLE Nutritional_value ALTER COLUMN "
-            f"{column} TYPE TEXT USING CASE WHEN {column} IS TRUE "
-            f"THEN ''{true_value}'' WHEN "
-            f"{column} IS FALSE THEN ''{false_value}'' ELSE ''{fallback}'' END';\n"
+            f"{column} TYPE BOOLEAN USING CASE WHEN UPPER({column}::text) "
+            f"IN ({true_values}) THEN TRUE WHEN UPPER({column}::text) "
+            f"IN ({false_values}) THEN FALSE ELSE FALSE END';\n"
             "    END IF;\n"
             "END $$;\n"
             "UPDATE Nutritional_value SET "
-            f"{column} = '{fallback}' WHERE {column} IS NULL "
-            f"OR {column} = 'UNKNOWN' "
-            f"OR {column} LIKE 'ESTIMATED\\_%' ESCAPE '\\';\n"
+            f"{column} = {fallback} WHERE {column} IS NULL;\n"
             "ALTER TABLE Nutritional_value\n"
-            f"    ALTER COLUMN {column} SET DEFAULT '{fallback}',\n"
+            f"    ALTER COLUMN {column} SET DEFAULT {fallback},\n"
             f"    ALTER COLUMN {column} SET NOT NULL;\n"
         )
     status_migrations = "".join(status_migrations_parts)
     status_definitions = ",\n".join(
-        f"    {column} TEXT NOT NULL DEFAULT "
-        + ("'NO'" if column == GLUTEN_FREE_COLUMN else "'DOES_NOT_CONTAIN'")
+        f"    {column} BOOLEAN NOT NULL DEFAULT FALSE"
         for column in STATUS_COLUMNS
     )
     source_migration = (
@@ -300,10 +306,8 @@ def generate_sql(rows: list[tuple[str, ...]]) -> str:
     return (
         "-- Allergen source: https://www.pandaexpress.com/nutritioninformation (checked 2026-11-17).\n"
         "-- allergen_data_source distinguishes Panda's official labels from project estimates.\n"
-        "-- PROJECT_ESTIMATE statuses are demo-only guesses, not verified ingredient/allergen claims.\n"
-        "-- Never use this demo data for food-allergy or gluten-safety decisions.\n"
+        "-- Boolean allergen and gluten-free values include estimates where flagged by allergen_data_source.\n"
         "-- Panda warns shared preparation may expose any item to allergens and cannot guarantee an item is allergen-free.\n"
-        "-- is_gluten_free YES/NO values are inferred from the wheat status and are not certifications.\n"
         "-- Generated by generate_nutritional_value.py.\n"
         "BEGIN;\n"
         "CREATE TABLE IF NOT EXISTS Nutritional_value (\n"
