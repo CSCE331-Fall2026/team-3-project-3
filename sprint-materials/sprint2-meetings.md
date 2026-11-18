@@ -90,3 +90,24 @@ all user studies completed
 **Blockers raised:**
 fontend on dev env until backend pushes to prod
 
+## Meeting 5 — Sprint Planning
+
+- **Date/time:** 2026-11-18,
+- **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
+- **Absent:** Null
+
+**Decisions made and progress:**
+shakir created frontend nutrional information
+vishanth created backend for kitchen staff
+vishanth obliterated chatgpt in chess
+jp created payment buttons for payment selection
+madelyn finished editable bowls
+mad - rewards notification for how many points to be used pushed to sprint 3
+backend side for rewards finished
+
+backend db contains text for some nutrional information - needs to be fixed to be boolean for allergies
+
+**Blockers raised:**
+no blockers but madelyn couldn't figure out how to get more storage in ipad
+
+
