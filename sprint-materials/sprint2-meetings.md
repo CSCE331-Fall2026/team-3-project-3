@@ -102,8 +102,13 @@ vishanth created backend for kitchen staff
 vishanth obliterated chatgpt in chess
 jp created payment buttons for payment selection
 madelyn finished editable bowls
-mad - rewards notification for how many points to be used pushed to sprint 3
 backend side for rewards finished
+sprint 3:
+mad - rewards notification for how many points to be used pushed to sprint 3
+add customer emails: have cashier have a way to save user info for points
+add cashier button to switch to other menus easily
+
+
 
 backend db contains text for some nutrional information - needs to be fixed to be boolean for allergies
 
