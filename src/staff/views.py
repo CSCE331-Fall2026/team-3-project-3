@@ -742,7 +742,10 @@ def orders_page():
         flash("Error loading order history: " + db.error_message(exc), "error")
         orders = None
     return render_template(
-        "staff/manager/orders.html", page="Order History", orders=orders
+        "staff/manager/orders.html",
+        page="Order History",
+        orders=orders,
+        payment_labels=customer_db.PAYMENT_METHODS,
     )
 
 

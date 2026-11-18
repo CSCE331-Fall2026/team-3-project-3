@@ -17,6 +17,8 @@
           <tr>
             <th>Order ID</th>
             <th>Time</th>
+            <th>Placed by</th>
+            <th>Payment</th>
             <th class="num">Total</th>
           </tr>
         </thead>
@@ -25,6 +27,18 @@
             <tr data-order="{{ o.id }}" tabindex="0">
               <td>{{ o.id }}</td>
               <td>{{ o.time_made }}</td>
+              <td>{{ 'Online' if o.online else 'Cashier' }}</td>
+              <td>
+                {%- if o.payment_method -%}
+                  {{ payment_labels.get(o.payment_method, o.payment_method) }} at counter
+                {%- elif o.online and o.total == 0 -%}
+                  Nothing due
+                {%- elif o.online -%}
+                  Not chosen
+                {%- else -%}
+                  —
+                {%- endif -%}
+              </td>
               <td class="num">{{ o.total | money }}</td>
             </tr>
           {% endfor %}

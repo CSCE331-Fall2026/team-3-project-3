@@ -278,9 +278,12 @@ def discontinue_menu_item(menu_item_id):
 def fetch_today_orders():
     """Read orders placed on the current restaurant date."""
     return query(
-        "SELECT OrderID AS id, TO_CHAR(OrderTime, 'HH12:MI:SS AM') AS time_made, "
-        "Total AS total FROM Orders WHERE OrderDate = CURRENT_DATE "
-        "ORDER BY OrderTime DESC, OrderID DESC"
+        "SELECT o.OrderID AS id, TO_CHAR(o.OrderTime, 'HH12:MI:SS AM') AS time_made, "
+        "o.Total AS total, (w.order_id IS NOT NULL) AS online, "
+        "w.receipt->>'payment_method' AS payment_method "
+        "FROM Orders o LEFT JOIN customer_web_order w ON w.order_id = o.OrderID "
+        "WHERE o.OrderDate = CURRENT_DATE "
+        "ORDER BY o.OrderTime DESC, o.OrderID DESC"
     )
 
 

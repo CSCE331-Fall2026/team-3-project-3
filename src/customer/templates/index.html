@@ -135,7 +135,22 @@
       <p class="eyebrow">ONE LAST LOOK</p>
       <h2 id="checkout-title">Looking delicious.</h2>
       <div id="checkout-summary"></div>
-      <p>Your order will be sent to the restaurant. Payment is collected at the counter.</p>
+      <fieldset id="payment-field" class="payment-field">
+        <legend>How will you pay?</legend>
+        <p class="muted">You'll pay at the counter when you pick up your order.</p>
+        <div class="payment-options">
+          <label class="payment-option">
+            <input type="radio" name="payment" value="card" required> Card
+          </label>
+          <label class="payment-option">
+            <input type="radio" name="payment" value="cash"> Cash
+          </label>
+          <label class="payment-option">
+            <input type="radio" name="payment" value="mobile"> Mobile pay
+          </label>
+        </div>
+      </fieldset>
+      <p id="checkout-note">Your order will be sent to the restaurant.</p>
       <p id="checkout-status" role="status"></p>
       <button id="place-order" class="button wide">Place order</button>
     </dialog>
