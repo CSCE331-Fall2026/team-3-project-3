@@ -118,13 +118,6 @@ def read_menu():
                     WHERE m.Active
                 """)
             }
-    # Older nutrition imports store allergen statuses as text.
-    for facts in nutrition.values():
-        for field, value in facts.items():
-            if field.startswith("is_") and isinstance(value, str):
-                facts[field] = value.strip().upper() in {
-                    "TRUE", "CONTAINS", "ESTIMATED_CONTAINS"
-                }
     for row in rows:
         row["price"] = str(money(row["price"]))
         row["image"] = image_name(row["name"])

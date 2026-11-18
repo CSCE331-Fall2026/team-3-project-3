@@ -1,5 +1,9 @@
 # Changelog
 
+## Nutrition status columns
+
+- Added `src/customer/migrations/003_boolean_allergen_statuses.sql` to convert existing text allergen and gluten-free statuses to Boolean and standardized the customer menu on Boolean flags.
+
 ## Style guide and repository formatting
 
 - Extended the Project 1 conventions for every maintained source language and Markdown, and synchronized the root PDF with `STYLE-GUIDE.md`.

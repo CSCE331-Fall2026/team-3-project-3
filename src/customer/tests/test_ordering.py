@@ -145,6 +145,9 @@ def test_menu_exposes_imported_nutrition_and_allergens(client):
                 USING CASE WHEN is_eggs THEN 'CONTAINS' ELSE 'DOES_NOT_CONTAIN' END;
             UPDATE Nutritional_value SET is_eggs = 'ESTIMATED_CONTAINS' WHERE menuitemid = 3;
         """)
+        migration = db.ROOT / "src/customer/migrations/003_boolean_allergen_statuses.sql"
+        conn.execute(migration.read_text())
+        conn.execute(migration.read_text())
     items = {item["id"]: item["nutrition"] for item in client.get("/api/menu").json["items"]}
     assert items[2]["is_eggs"] is True
     assert items[3]["is_eggs"] is True

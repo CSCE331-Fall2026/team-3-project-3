@@ -20,6 +20,8 @@ Apply `src/customer/migrations/001_customer_ordering.sql` using the dev database
 
 The customer menu reads nutrition and allergen data from `Nutritional_value`. To populate or refresh the table in a dev database, run `python3 generate_nutritional_value.py > /tmp/menu-nutrition.sql` from the repository root, then run the generated SQL using your direct dev database connection. The meal builder adds one listed serving per selected portion, including repeated items and extras. An unavailable nutrient means one or more selected portions lack a value for it.
 
+For an existing nutrition table with text status columns, apply `src/customer/migrations/003_boolean_allergen_statuses.sql` to convert the flags to Boolean while preserving the nutrition facts.
+
 ```bash
 .venv/bin/flask --app src.app run
 ```

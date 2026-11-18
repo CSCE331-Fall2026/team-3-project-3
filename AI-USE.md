@@ -110,3 +110,7 @@ In a follow-up, Codex removed the customer-facing messages about incomplete or p
 Codex moved labeled allergen icons directly below photos on menu cards and meal choices. The photo sizing rules were narrowed so they do not affect the icons.
 
 Codex found that the configured database still returns text allergen statuses and updated the menu API to handle both text and Boolean values. All 52 integration tests passed, with coverage for both formats. Headless Chrome confirmed that the Eggs icon loads below the Orange Chicken photo using data read from the configured database.
+
+Codex prepared a migration for the production branch using the text labels and defaults verified on dev. A disposable PostgreSQL test verified conversion of all ten columns, preservation of nutrition values and existing text labels, and safe reapplication.
+
+At the user's subsequent request, Codex replaced the unapplied text migration with a Boolean migration, removed text normalization from the customer API, and applied the Boolean migration to Neon dev. Codex verified all ten column types and compared all 158 nutrition rows before committing. All 52 integration tests passed. Production was outside this change.
