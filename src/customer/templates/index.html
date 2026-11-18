@@ -55,6 +55,7 @@
           </nav>
           <div id="menu-status" role="status">Loading the menu…</div>
           <button id="retry-menu" class="outline" hidden>Try loading again</button>
+          <p class="description">Shared equipment may expose any item to allergens.</p>
           <div id="menu-grid" class="menu-grid"></div>
         </section>
         <aside class="cart" aria-labelledby="cart-title">
@@ -117,6 +118,13 @@
       <button id="continue-guest" class="outline wide">Continue as guest</button>
       <p id="login-status" role="status"></p>
     </dialog>
+    <dialog id="nutrition-dialog" aria-labelledby="nutrition-title">
+      <button class="close" type="button" data-close="nutrition-dialog"
+              aria-label="Close nutrition details">×</button>
+      <h2 id="nutrition-title"></h2>
+      <div id="nutrition-details"></div>
+    </dialog>
+
     <dialog id="meal-dialog" aria-labelledby="meal-title">
       <button class="close"
               data-close="meal-dialog"
@@ -125,6 +133,11 @@
       <h2 id="meal-title">Build your meal</h2>
       <form id="meal-form">
         <div id="meal-choices"></div>
+        <section class="meal-nutrition" aria-labelledby="meal-nutrition-title">
+          <h3 id="meal-nutrition-title">Projected nutrition</h3>
+          <div id="meal-nutrition" aria-live="polite"></div>
+          <p class="description">Shared equipment may expose any item to allergens.</p>
+        </section>
         <button id="meal-submit" class="button wide" type="submit">Add meal to order</button>
       </form>
     </dialog>

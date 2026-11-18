@@ -96,13 +96,40 @@ def menu_rows(conn):
 
 
 def read_menu():
-    """Load the current menu and attach formatted prices and photo filenames."""
+    """Attach prices, photos, rewards, and available nutrition to the current menu."""
     with connect() as conn:
         rows = menu_rows(conn)
+        nutrition = {}
+        relation = conn.execute(
+            "SELECT to_regclass('nutritional_value') AS relation"
+        ).fetchone()
+        if relation["relation"]:
+            nutrition = {
+                row.pop("menuitemid"): row
+                for row in conn.execute("""
+                    SELECT n.menuitemid, n.portion_oz, n.calories, n.calories_from_fat,
+                           n.total_fat_g, n.saturated_fat_g, n.trans_fat_g,
+                           n.cholesterol_mg, n.sodium_mg, n.total_carbs_g,
+                           n.dietary_fiber_g, n.dietary_fiber_is_less_than_1,
+                           n.sugars_g, n.protein_g, n.is_eggs, n.is_fish,
+                           n.is_milk, n.is_peanuts, n.is_sesame, n.is_shellfish,
+                           n.is_soybeans, n.is_tree_nuts, n.is_wheat, n.allergen_data_source
+                    FROM Nutritional_value n JOIN MenuItem m USING (menuitemid)
+                    WHERE m.Active
+                """)
+            }
+    # Older nutrition imports store allergen statuses as text.
+    for facts in nutrition.values():
+        for field, value in facts.items():
+            if field.startswith("is_") and isinstance(value, str):
+                facts[field] = value.strip().upper() in {
+                    "TRUE", "CONTAINS", "ESTIMATED_CONTAINS"
+                }
     for row in rows:
         row["price"] = str(money(row["price"]))
         row["image"] = image_name(row["name"])
         row["redeem_points"] = rewards.redemption_cost(row["name"])
+        row["nutrition"] = nutrition.get(row["id"])
     return rows
 
 

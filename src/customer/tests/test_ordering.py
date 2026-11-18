@@ -9,6 +9,7 @@ import psycopg
 import pytest
 from authlib.integrations.base_client.errors import OAuthError
 
+from generate_nutritional_value import generate_sql, read_rows
 from src.customer import db
 from src.customer.app import create_app
 
@@ -117,6 +118,37 @@ def test_photo_menu_and_guest_session(client):
     assert client.post("/auth/guest", json={}).status_code == 403
     assert post(client, "/auth/guest", {}).status_code == 200
     assert client.get("/api/session").json["guest"]
+
+
+def test_menu_exposes_imported_nutrition_and_allergens(client):
+    """Serve imported values by item ID and keep missing facts distinct from zero."""
+    assert all(item["nutrition"] is None for item in client.get("/api/menu").json["items"])
+    with db.connect() as conn:
+        conn.execute(generate_sql(read_rows(db.ROOT / "MenuItems.csv")))
+
+    items = {item["id"]: item["nutrition"] for item in client.get("/api/menu").json["items"]}
+    assert items[1]["calories"] is None
+    assert items[2]["calories"] == "620.00"
+    assert items[2]["is_eggs"] is True
+    assert items[2]["is_peanuts"] is False
+    assert items[3]["protein_g"] == "16.00"
+    assert items[4]["protein_g"] == "0.00"
+    assert items[4]["allergen_data_source"] == "PROJECT_ESTIMATE"
+    icon = client.get("/static/allergens/eggsIcon.webp")
+    assert icon.status_code == 200
+    assert icon.mimetype == "image/webp"
+
+    with db.connect() as conn:
+        conn.execute("""
+            ALTER TABLE Nutritional_value ALTER COLUMN is_eggs DROP DEFAULT;
+            ALTER TABLE Nutritional_value ALTER COLUMN is_eggs TYPE TEXT
+                USING CASE WHEN is_eggs THEN 'CONTAINS' ELSE 'DOES_NOT_CONTAIN' END;
+            UPDATE Nutritional_value SET is_eggs = 'ESTIMATED_CONTAINS' WHERE menuitemid = 3;
+        """)
+    items = {item["id"]: item["nutrition"] for item in client.get("/api/menu").json["items"]}
+    assert items[2]["is_eggs"] is True
+    assert items[3]["is_eggs"] is True
+    assert items[4]["is_eggs"] is False
 
 
 def test_legacy_food_categories_are_corrected(client):

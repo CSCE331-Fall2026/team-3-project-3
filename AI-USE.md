@@ -96,3 +96,17 @@ Verification: all 39 customer/staff integration tests passed against an isolated
 At the user's request, OpenAI Codex added a standalone Kitchen page to the Staff menu. Codex implemented the kitchen PIN form, the Ordered and In progress columns, the Completed orders view, and the forms that advance tickets. It reused the existing kitchen status migration and added restaurant-date filtering for the board and its status changes. Codex consulted the Neon and Neon Postgres skills and documented the kitchen setup in the README.
 
 Codex added an integration test for kitchen access, meal quantities, status changes, and exclusion of prior-day orders. All 51 integration tests passed against disposable local PostgreSQL. The hosted database and deployment were untouched, and the UI was verified through Flask responses without visual browser testing.
+
+## Customer nutrition and allergen information (Codex)
+
+At the user's request, OpenAI Codex connected the customer menu to the existing `Nutritional_value` table, prepared compact copies of the supplied allergen icons, and added item nutrition dialogs and live meal totals. The estimates use the listed serving for each selected portion, including repeated choices and extras. The interface flags project-estimated allergen data and marks missing nutrition values as unavailable.
+
+Codex consulted the Neon and Neon Postgres skills for the database workflow and checked the shared-equipment wording against [Panda Express nutrition and allergen information](https://www.pandaexpress.com/nutritioninformation).
+
+All 52 integration tests passed against disposable local PostgreSQL, including a test that runs the existing nutrition import. Codex checked JavaScript syntax and exercised the meal calculations for repeated portions, missing values, and fiber ranges. Visual browser testing and deployment were outside this verification.
+
+In a follow-up, Codex removed the customer-facing messages about incomplete or project-estimated allergen data. The shared-equipment notice remains visible.
+
+Codex moved labeled allergen icons directly below photos on menu cards and meal choices. The photo sizing rules were narrowed so they do not affect the icons.
+
+Codex found that the configured database still returns text allergen statuses and updated the menu API to handle both text and Boolean values. All 52 integration tests passed, with coverage for both formats. Headless Chrome confirmed that the Eggs icon loads below the Orange Chicken photo using data read from the configured database.

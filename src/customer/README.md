@@ -18,6 +18,8 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 
 Apply `src/customer/migrations/001_customer_ordering.sql` using the dev database SQL editor, or `psql` with your dev connection. The migration adds Google identity and customer order association tables. It preserves existing customer rows. The original POS tables must already exist, including `MenuItem.EntreeCount`, `MenuItemInventory`, `Inventory.Active`, and `OrderItemSelection` from the existing meal ordering implementation. The app never creates or modifies schema during a request.
 
+The customer menu reads nutrition and allergen data from `Nutritional_value`. To populate or refresh the table in a dev database, run `python3 generate_nutritional_value.py > /tmp/menu-nutrition.sql` from the repository root, then run the generated SQL using your direct dev database connection. The meal builder adds one listed serving per selected portion, including repeated items and extras. An unavailable nutrient means one or more selected portions lack a value for it.
+
 ```bash
 .venv/bin/flask --app src.app run
 ```

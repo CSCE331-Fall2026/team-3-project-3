@@ -83,7 +83,7 @@ def image(filename):
 
 @bp.get("/api/menu")
 def menu():
-    """Return current menu items, prices, photos, and availability as JSON."""
+    """Return current menu items with prices, photos, availability, and nutrition."""
     return jsonify(items=db.read_menu())
 
 

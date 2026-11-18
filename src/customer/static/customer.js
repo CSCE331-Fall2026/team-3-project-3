@@ -233,6 +233,123 @@ async function loadMenu() {
   }
 }
 
+const allergenIcons = [
+  ['is_eggs', 'Eggs', 'eggsIcon'],
+  ['is_fish', 'Fish', 'fishIcon'],
+  ['is_milk', 'Milk', 'dairyIcon'],
+  ['is_peanuts', 'Peanuts', 'peanutsIcon'],
+  ['is_sesame', 'Sesame', 'sesameIcon'],
+  ['is_shellfish', 'Shellfish', 'shellfishIcon'],
+  ['is_soybeans', 'Soy', 'soybeansIcon'],
+  ['is_tree_nuts', 'Tree nuts', 'treeNutsIcon'],
+  ['is_wheat', 'Wheat', 'glutenIcon']
+];
+
+const nutritionFields = [
+  ['calories', 'Calories', ''],
+  ['portion_oz', 'Portion', ' oz'],
+  ['calories_from_fat', 'Calories from fat', ''],
+  ['total_fat_g', 'Total fat', ' g'],
+  ['saturated_fat_g', 'Saturated fat', ' g'],
+  ['trans_fat_g', 'Trans fat', ' g'],
+  ['cholesterol_mg', 'Cholesterol', ' mg'],
+  ['sodium_mg', 'Sodium', ' mg'],
+  ['total_carbs_g', 'Total carbohydrates', ' g'],
+  ['dietary_fiber_g', 'Dietary fiber', ' g'],
+  ['sugars_g', 'Sugars', ' g'],
+  ['protein_g', 'Protein', ' g']
+];
+
+// List positive allergen flags across portions.
+function renderAllergens(container, records) {
+  container.replaceChildren();
+  const badges = node('span', undefined, 'allergen-badges');
+  for (const [field, label, icon] of allergenIcons) {
+    if (!records.some(record => record?.[field] === true)) continue;
+    const badge = node('span', undefined, 'allergen-badge');
+    const image = node('img');
+    image.src = '/static/allergens/' + icon + '.webp';
+    image.alt = '';
+    image.width = 20;
+    image.height = 20;
+    badge.append(image, document.createTextNode(label));
+    badges.append(badge);
+  }
+  if (badges.children.length) {
+    container.append(node('span', 'Listed allergens: ', 'sr-only'), badges);
+  }
+}
+
+// Sum one database serving per selection and retain fiber values reported as <1 g.
+function nutritionFacts(records) {
+  const list = node('dl', undefined, 'nutrition-facts');
+  const format = value => value.toLocaleString('en-US', {maximumFractionDigits: 2});
+  for (const [field, label, unit] of nutritionFields) {
+    const upperOffset = field === 'dietary_fiber_g' ?
+      records.filter(record => record?.dietary_fiber_is_less_than_1).length : 0;
+    let display = 'Unavailable';
+    if (records.length && records.every(record => record?.[field] != null ||
+      (field === 'dietary_fiber_g' && record?.dietary_fiber_is_less_than_1))) {
+      const total = records.reduce((sum, record) => sum +
+        (field === 'dietary_fiber_g' && record.dietary_fiber_is_less_than_1 ?
+          0 : Number(record[field])), 0);
+      display = upperOffset ? (total ? format(total) + ' to ' : '') +
+        '<' + format(total + upperOffset) + unit : format(total) + unit;
+    }
+    list.append(node('dt', label), node('dd', display));
+  }
+  return list;
+}
+
+// Attach item details to the current variant or meal component.
+function itemDetails(item) {
+  const button = node('button', 'View more', 'outline nutrition-more');
+  button.type = 'button';
+  button.setAttribute('aria-label', 'View more about ' + title(item.name));
+  button.addEventListener('click', () => {
+    $('nutrition-title').textContent = title(item.name) + ' nutrition';
+    const details = $('nutrition-details');
+    details.replaceChildren();
+    if (item.entree_count) {
+      details.append(node('p', 'Choose a side and entrees in the meal builder to see projected nutrition and allergens.'));
+    } else {
+      const allergens = node('div');
+      renderAllergens(allergens, [item.nutrition]);
+      details.append(allergens, node('p', 'Nutrition per listed serving'),
+        nutritionFacts([item.nutrition]));
+    }
+    details.append(node('p', 'Shared equipment may expose any item to allergens.', 'description'));
+    $('nutrition-dialog').showModal();
+  });
+  return button;
+}
+
+// Show the current selections, including repeat portions and any missing facts.
+function renderMealNutrition(selections) {
+  const summary = $('meal-nutrition');
+  if (!selections.length) {
+    summary.replaceChildren(node('p', 'Select a side or entree to see projected totals.'));
+    return;
+  }
+  const records = selections.map(id => state.items.find(item => item.id === id)?.nutrition);
+  const allergens = node('div');
+  renderAllergens(allergens, records);
+  const count = selections.length;
+  summary.replaceChildren(
+    node('p', `Based on ${count} selected ${count === 1 ? 'portion' : 'portions'}.`),
+    allergens, nutritionFacts(records));
+}
+
+// Keep nutrition controls outside the label that selects a meal component.
+function mealChoice(label, item) {
+  const choice = node('div', undefined, 'meal-option');
+  const allergens = node('span', undefined, 'photo-allergens');
+  renderAllergens(allergens, [item.nutrition]);
+  label.prepend(photo(item), allergens);
+  choice.append(label, itemDetails(item));
+  return choice;
+}
+
 // Render category items with available meal and drink variants.
 function renderMenu() {
   for (const button of $('categories').children) button.setAttribute('aria-pressed', String(button
@@ -258,17 +375,21 @@ function renderMenu() {
     const cubMeal = name === 'Cub Meal';
     let item = variants.find(v => v.available) || variants[0];
     const card = node('article', undefined, 'card');
+    const allergens = node('div', undefined, 'photo-allergens');
+    renderAllergens(allergens, [item.nutrition]);
     card.append(photo({
       ...item,
       name,
       image: cubMeal ? variants.find(v => v.image)?.image : item.image
-    }));
+    }), allergens);
     const body = node('div', undefined, 'card-body');
     body.append(node('h3', title(name)));
     if (item.entree_count) body.append(node('p',
       `1 side + ${item.entree_count} ${item.entree_count === 1 ? 'entree' : 'entrees'}`,
       'description'));
     const bottom = node('div', undefined, 'card-bottom');
+    const details = node('div');
+    details.append(itemDetails(item));
     const price = node('strong', currency(item.price));
     const add = node('button', item.available ? (item.entree_count ? 'Build meal' : '+ Add') :
       'Unavailable', 'add');
@@ -294,13 +415,15 @@ function renderMenu() {
         add.disabled = !item.available || !!state.pending;
         add.textContent = item.available ? (item.entree_count ? 'Build meal' : '+ Add') :
           'Unavailable';
+        renderAllergens(allergens, [item.nutrition]);
+        details.replaceChildren(itemDetails(item));
       });
       label.append(select);
       body.append(label);
     }
     add.addEventListener('click', () => item.entree_count ? buildMeal(item) : addLine(item, []));
     bottom.append(price, add);
-    body.append(bottom);
+    body.append(details, bottom);
     card.append(body);
     $('menu-grid').append(card);
   }
@@ -316,7 +439,9 @@ function renderRedeem() {
   $('menu-grid').replaceChildren();
   for (const item of meals) {
     const card = node('article', undefined, 'card');
-    card.append(photo(item));
+    const allergens = node('div', undefined, 'photo-allergens');
+    renderAllergens(allergens, [item.nutrition]);
+    card.append(photo(item), allergens);
     const body = node('div', undefined, 'card-body');
     body.append(node('h3', 'Free ' + title(item.name)));
     body.append(node('p', `1 side + ${item.entree_count} ${item.entree_count === 1 ? 'entree' :
@@ -338,7 +463,7 @@ function renderRedeem() {
     button.setAttribute('aria-label', `${button.textContent}: ${title(item.name)} for ` +
       `${formatPoints(item.redeem_points)} points`);
     bottom.append(cost, button);
-    body.append(bottom);
+    body.append(itemDetails(item), bottom);
     card.append(body);
     $('menu-grid').append(card);
   }
@@ -369,22 +494,24 @@ function buildMeal(item, redeem = false) {
     }
     for (const choice of choices) {
       const label = node('label', undefined, 'choice-option');
-      label.append(photo(choice));
       const input = node('input');
       input.type = 'radio';
       input.name = 'choice-' + slot;
       input.value = choice.id;
       input.required = true;
       label.append(input, document.createTextNode(' ' + title(choice.name)));
-      options.append(label);
+      options.append(mealChoice(label, choice));
     }
     field.append(options);
     $('meal-choices').append(field);
   }
-  $('meal-form').onsubmit = event => {
+  const form = $('meal-form');
+  const selectedPortions = () => [...new FormData(form).values()].map(Number);
+  form.onchange = () => renderMealNutrition(selectedPortions());
+  renderMealNutrition([]);
+  form.onsubmit = event => {
     event.preventDefault();
-    const selections = [...new FormData(event.currentTarget).values()].map(Number);
-    addLine(item, selections, redeem);
+    addLine(item, selectedPortions(), redeem);
     $('meal-dialog').close();
   };
   $('meal-dialog').showModal();
@@ -393,6 +520,7 @@ function buildMeal(item, redeem = false) {
 // Work on a copy until the customer saves the edited meal.
 function editMeal(item, line) {
   if (state.pending) return;
+  $('meal-form').onchange = null;
   const selections = [...line.selections];
   $('meal-title').textContent = 'Edit your ' + title(item.name);
   $('meal-submit').textContent = 'Save changes';
@@ -434,10 +562,11 @@ function editMeal(item, line) {
         input.addEventListener('change', () => {
           selections[index] = option.id;
           updatePrice();
+          renderMealNutrition(selections);
         });
-        label.append(photo(option), input, document.createTextNode(' ' + title(option.name) +
+        label.append(input, document.createTextNode(' ' + title(option.name) +
           (!option.available ? ' (unavailable)' : '')));
-        options.append(label);
+        options.append(mealChoice(label, option));
       }
       const remove = node('button', 'Remove');
       remove.type = 'button';
@@ -449,6 +578,7 @@ function editMeal(item, line) {
       $('meal-choices').append(field);
     });
     updatePrice();
+    renderMealNutrition(selections);
     $('meal-choices').append(price);
     for (const category of ['Sides', 'Entrees']) {
       const label = node('label', 'Add ' + (category === 'Sides' ? 'side ' : 'entree '));
