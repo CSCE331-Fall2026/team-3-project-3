@@ -113,7 +113,7 @@ def read_menu():
                            n.dietary_fiber_g, n.dietary_fiber_is_less_than_1,
                            n.sugars_g, n.protein_g, n.is_eggs, n.is_fish,
                            n.is_milk, n.is_peanuts, n.is_sesame, n.is_shellfish,
-                           n.is_soybeans, n.is_tree_nuts, n.is_wheat, n.allergen_data_source
+                           n.is_soybeans, n.is_tree_nuts, n.is_wheat
                     FROM Nutritional_value n JOIN MenuItem m USING (menuitemid)
                     WHERE m.Active
                 """)

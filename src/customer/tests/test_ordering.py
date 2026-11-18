@@ -125,6 +125,7 @@ def test_menu_exposes_imported_nutrition_and_allergens(client):
     assert all(item["nutrition"] is None for item in client.get("/api/menu").json["items"])
     with db.connect() as conn:
         conn.execute(generate_sql(read_rows(db.ROOT / "MenuItems.csv")))
+        conn.execute("ALTER TABLE Nutritional_value DROP COLUMN allergen_data_source")
 
     items = {item["id"]: item["nutrition"] for item in client.get("/api/menu").json["items"]}
     assert items[1]["calories"] is None
@@ -133,7 +134,6 @@ def test_menu_exposes_imported_nutrition_and_allergens(client):
     assert items[2]["is_peanuts"] is False
     assert items[3]["protein_g"] == "16.00"
     assert items[4]["protein_g"] == "0.00"
-    assert items[4]["allergen_data_source"] == "PROJECT_ESTIMATE"
     icon = client.get("/static/allergens/eggsIcon.webp")
     assert icon.status_code == 200
     assert icon.mimetype == "image/webp"

@@ -114,3 +114,5 @@ Codex found that the configured database still returns text allergen statuses an
 Codex prepared a migration for the production branch using the text labels and defaults verified on dev. A disposable PostgreSQL test verified conversion of all ten columns, preservation of nutrition values and existing text labels, and safe reapplication.
 
 At the user's subsequent request, Codex replaced the unapplied text migration with a Boolean migration, removed text normalization from the customer API, and applied the Boolean migration to Neon dev. Codex verified all ten column types and compared all 158 nutrition rows before committing. All 52 integration tests passed. Production was outside this change.
+
+After dev was refreshed, Codex removed the menu query's dependency on the unused `allergen_data_source` column and tested the menu with that column absent. All 52 integration tests passed, and headless Chrome verified the Eggs icon beneath Orange Chicken using the refreshed dev data.
