@@ -21,6 +21,10 @@ class OrderError(ValueError):
     """A cart can no longer be fulfilled."""
 
 
+# How a customer says they will pay at the counter. Nothing is charged online.
+PAYMENT_METHODS = {"card": "Card", "cash": "Cash", "mobile": "Mobile pay"}
+
+
 def connect():
     """Open the configured PostgreSQL connection and set the restaurant timezone."""
     standard_url = os.environ.get("DATABASE_URL")
@@ -216,8 +220,16 @@ def check_redemption(conn, receipt, customer_id):
         )
 
 
-def checkout(cart, customer_id, checkout_key, browser_key, expected_total):
-    """Store an order and deduct its inventory within a transaction."""
+def checkout(
+    cart, customer_id, checkout_key, browser_key, expected_total, payment_method=None
+):
+    """Store an order and deduct its inventory within a transaction.
+
+    payment_method is the customer's choice from PAYMENT_METHODS. It is recorded on
+    the receipt for the counter (no payment is processed) and ignored for $0.00 orders.
+    """
+    if payment_method is not None and payment_method not in PAYMENT_METHODS:
+        raise OrderError("Choose card, cash, or mobile pay.")
     with connect() as conn:
         # Same order and lock modes as the Java cashier: safe MAX+1 IDs across both apps.
         conn.execute("LOCK TABLE MenuItem, MenuItemInventory IN SHARE MODE")
@@ -277,6 +289,8 @@ def checkout(cart, customer_id, checkout_key, browser_key, expected_total):
                     "Inventory changed. Please review your order and try again."
                 )
         receipt["order_id"] = order_id
+        if payment_method and receipt["total"] != "0.00":
+            receipt["payment_method"] = payment_method
         points_earned = 0
         if customer_id:
             # Earned on the pre-tax subtotal, in this transaction, so a failed order

@@ -206,5 +206,6 @@ def order():
         checkout_key,
         UUID(session["browser_key"]),
         body.get("expected_total"),
+        body.get("payment_method"),
     )
     return jsonify(receipt), 201

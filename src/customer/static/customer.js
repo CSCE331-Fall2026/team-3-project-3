@@ -158,6 +158,37 @@ function renderPointsEstimate() {
 
 const REDEEM_TAB = 'Redeem points';
 
+// Payment choices; nothing is charged online, the customer pays at the counter.
+const PAYMENT_LABELS = {
+  card: 'Card',
+  cash: 'Cash',
+  mobile: 'Mobile pay'
+};
+const PAYMENT_INSTRUCTIONS = {
+  card: 'Pay by card at the counter.',
+  cash: 'Pay with cash at the counter.',
+  mobile: 'Pay with your phone at the counter.'
+};
+
+// Return the payment radio buttons in the checkout dialog.
+function paymentInputs() {
+  return [...document.querySelectorAll('input[name="payment"]')];
+}
+
+// Show the payment choice for orders with something to pay, restoring any earlier pick.
+function showPaymentChoice(quote) {
+  const due = quote.total !== '0.00';
+  $('payment-field').hidden = !due;
+  $('checkout-note').textContent = due ? 'Your order will be sent to the restaurant.' :
+    "Your order will be sent to the restaurant. There's nothing to pay.";
+  const chosen = state.pending?.payment_method || saved('panda-payment', null);
+  for (const input of paymentInputs()) {
+    input.checked = input.value === chosen;
+    // A retry must resend the same order, so the choice is locked once it is sent.
+    input.disabled = !!state.pending;
+  }
+}
+
 // Points a cart line's redeemed meals will spend (0 for paid lines).
 function linePoints(line) {
   if (!line.redeem) return 0;
@@ -580,6 +611,7 @@ $('review-order').addEventListener('click', () => {
   if (state.customer) $('checkout-summary').append(node('p',
     `You'll earn ${formatPoints(pointsFor(quote.subtotal, state.customer.points_per_dollar))} ` +
     `rewards points (${state.customer.points_per_dollar} per $1 before tax).`, 'earn-note'));
+  showPaymentChoice(quote);
   $('checkout-status').textContent = '';
   $('place-order').textContent = state.pending ? 'Retry confirmation' : 'Place order';
   $('checkout-dialog').showModal();
@@ -587,15 +619,33 @@ $('review-order').addEventListener('click', () => {
 $('place-order').addEventListener('click', async () => {
   if (state.busy) return;
   if (!state.pending && !state.quote) return;
+  const due = (state.pending?.quote || state.quote).total !== '0.00';
+  const payment = paymentInputs().find(input => input.checked)?.value;
+  if (!state.pending && due && !payment) {
+    $('checkout-status').textContent = 'Choose how you will pay.';
+    paymentInputs()[0].focus();
+    return;
+  }
   state.busy = true;
   $('place-order').disabled = true;
-  if (!state.pending) state.pending = {
-    cart: structuredClone(state.cart),
-    expected_total: state.quote.total,
-    checkout_key: crypto.randomUUID(),
-    quote: state.quote
-  };
+  if (!state.pending) {
+    state.pending = {
+      cart: structuredClone(state.cart),
+      expected_total: state.quote.total,
+      checkout_key: crypto.randomUUID(),
+      quote: state.quote,
+      ...(due ? {payment_method: payment} : {})
+    };
+    if (due) {
+      try {
+        localStorage.setItem('panda-payment', JSON.stringify(payment));
+      } catch {
+        // Remembering the choice is only a convenience.
+      }
+    }
+  }
   persist();
+  for (const input of paymentInputs()) input.disabled = true;
   renderMenu();
   renderCart();
   $('checkout-status').textContent = 'Sending your order…';
@@ -606,7 +656,9 @@ $('place-order').addEventListener('click', async () => {
     persist();
     $('checkout-dialog').close();
     $('receipt-message').textContent =
-      `Order #${receipt.order_id} has been placed. Your total is ${currency(receipt.total)}. Please pay at the counter.`;
+      `Order #${receipt.order_id} has been placed. Your total is ${currency(receipt.total)}. ` +
+      (receipt.total === '0.00' ? "There's nothing to pay." :
+        PAYMENT_INSTRUCTIONS[receipt.payment_method] || 'Please pay at the counter.');
     const reward = receipt.rewards;
     const previousTier = state.customer?.tier;
     $('receipt-rewards').hidden = !reward;
@@ -671,6 +723,11 @@ $('checkout-dialog').addEventListener('cancel', event => {
   if (state.busy) event.preventDefault();
 });
 $('rewards-login').addEventListener('click', showWelcome);
+for (const input of paymentInputs()) {
+  input.addEventListener('change', () => {
+    $('checkout-status').textContent = '';
+  });
+}
 $('search').addEventListener('input', renderMenu);
 $('retry-menu').addEventListener('click', loadMenu);
 loadIdentity().catch(error => {
@@ -707,6 +764,10 @@ async function loadHistory() {
           ));
       }
       card.append(node('p', 'Original total: ' + currency(order.receipt.total)));
+      if (order.receipt.payment_method) {
+        card.append(node('p',
+          'Payment: ' + PAYMENT_LABELS[order.receipt.payment_method] + ' at counter'));
+      }
       const reward = order.receipt.rewards;
       if (reward) card.append(node('p', [
         reward.points_redeemed ? `Redeemed ${formatPoints(reward.points_redeemed)} points` : '',
