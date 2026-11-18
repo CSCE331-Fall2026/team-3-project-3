@@ -1,0 +1,18 @@
+{# Render the kitchen PIN form. #}
+
+{% extends "staff/base.html" %}
+{% block title %}Kitchen PIN{% endblock %}
+{% block body_class %}centered{% endblock %}
+{% block content %}
+  <form class="card dialog" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <h1>Kitchen sign-in</h1>
+    <label for="pin">Kitchen PIN</label>
+    <input class="field" id="pin" type="password" name="pin"
+           inputmode="numeric" autocomplete="current-password" required>
+    <div class="actions">
+      <a class="btn btn-secondary" href="{{ url_for('staff.mode_select') }}">Staff menu</a>
+      <button class="btn btn-primary">Sign in</button>
+    </div>
+  </form>
+{% endblock %}

@@ -732,3 +732,59 @@ code {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* Kitchen order board */
+.kitchen-board {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.kitchen-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+
+.kitchen-toolbar h1 {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.kitchen-toolbar [aria-current="page"] {
+  background: var(--black);
+  color: var(--white);
+}
+
+.kitchen-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.kitchen-column {
+  background: var(--grey-light);
+  padding: 1rem;
+}
+
+.kitchen-ticket {
+  margin-top: .75rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.kitchen-ticket h3 {
+  color: var(--black);
+  font-size: 1rem;
+}
+
+.kitchen-ticket .btn-primary {
+  background: var(--red-dark);
+}
+
+.kitchen-ticket .btn-primary:hover {
+  background: var(--black);
+}

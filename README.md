@@ -33,9 +33,9 @@ Adding customer logins gives us the opportunity to reward repeat business. Rewar
 - **Hosting service:** render
 - **Authentication:** Google OAuth2
 
-## Web app (customer, cashier, manager)
+## Web app (customer, cashier, manager, kitchen)
 
-One Flask app serves all three interfaces:
+One Flask app serves all four interfaces.
 
 | URL            | Interface                                                                | Code                                     |
 | -------------- | ------------------------------------------------------------------------ | ---------------------------------------- |
@@ -43,17 +43,20 @@ One Flask app serves all three interfaces:
 | `/staff`       | Staff mode select                                                        | [`src/staff`](src/staff)                 |
 | `/cashier`     | Cashier POS: meals, drink sizes, duplicate/edit ticket lines, checkout   | `src/staff`                              |
 | `/manager/...` | Manager (PIN): inventory, menu prices, order history, reports            | `src/staff`                              |
+| `/kitchen`     | Kitchen (PIN): today's ordered, in-progress, and completed tickets       | [`src/kitchen`](src/kitchen)             |
 
 Run from the repository root:
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env   # then fill in the Neon dev settings, CUSTOMER_SECRET_KEY and MANAGER_PIN
+cp .env.example .env   # then fill in the Neon dev settings, CUSTOMER_SECRET_KEY, MANAGER_PIN and KITCHEN_PIN
 .venv/bin/flask --app src.app run
 ```
 
-Open http://127.0.0.1:5000 (customer) or http://127.0.0.1:5000/staff (cashier/manager). Both database migrations must be applied to the branch you point at: `src/customer/migrations/001_customer_ordering.sql` and `src/team-3-project-1/migrations/001_inventory_unit_costs.sql` (the profit columns need `Inventory.UnitCost`).
+Open http://127.0.0.1:5000 for customer ordering or http://127.0.0.1:5000/staff for staff mode selection. Apply the customer migrations in `src/customer/migrations/` to the target database. The manager profit columns need `Inventory.UnitCost`.
+
+For the kitchen board, set `KITCHEN_PIN` and apply [the kitchen status migration](src/kitchen/migrations/001_order_status.sql) to the database. The migration tracks new orders from the cashier and customer checkout. Open **Staff → Kitchen** to start and complete tickets. **Completed orders** shows completed tickets placed on the current restaurant date, as determined by `POS_TIMEZONE`.
 
 The cashier and manager pages are a Flask port of the Java Swing GUI in `src/team-3-project-1/gui`, using the same tables and the same checkout locking, so the Java app, the web cashier, and customer web orders can run against one database at the same time.
 

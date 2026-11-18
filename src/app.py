@@ -6,6 +6,7 @@ Run from the repository root:  flask --app src.app run
     /staff      staff mode select (src/staff)
     /cashier    cashier POS
     /manager/*  manager pages (PIN protected)
+    /kitchen    kitchen order board (PIN protected)
 """
 
 import hmac
@@ -21,6 +22,7 @@ from flask import Flask, jsonify, render_template, request, session
 from .customer import db as customer_db
 from .customer.app import bp as customer_bp
 from .kitchen.views import bp as kitchen_bp
+from .kitchen.views import pages as kitchen_pages
 from .staff.views import bp as staff_bp
 
 
@@ -73,7 +75,7 @@ def create_app(test_config=None):
             )
             if not hmac.compare_digest(session["csrf"], supplied):
                 message = "Your session expired. Reload the page and try again."
-                if request.blueprint == "staff":
+                if request.blueprint in {"staff", "kitchen_pages"}:
                     return render_template(
                         "staff/error.html", title="Session expired", message=message
                     ), 403
@@ -107,4 +109,5 @@ def create_app(test_config=None):
     app.register_blueprint(customer_bp)
     app.register_blueprint(staff_bp)
     app.register_blueprint(kitchen_bp)
+    app.register_blueprint(kitchen_pages)
     return app

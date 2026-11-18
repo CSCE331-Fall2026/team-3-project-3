@@ -8,19 +8,113 @@ import hmac
 from functools import wraps
 
 import psycopg
-from flask import Blueprint, current_app, jsonify, request, session
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from . import db
 
 bp = Blueprint("kitchen", __name__, url_prefix="/kitchen/api")
+pages = Blueprint("kitchen_pages", __name__, template_folder="templates")
+BOARD_ACTIONS = {"start": ("pending", "working"), "complete": ("working", "finished")}
+
+
+@pages.errorhandler(psycopg.Error)
+@pages.errorhandler(RuntimeError)
+def board_database_error(error):
+    """Render an accessible error page when the board cannot reach the database."""
+    current_app.logger.error(
+        "Kitchen database operation failed: %s", type(error).__name__
+    )
+    return render_template(
+        "staff/error.html",
+        title="Kitchen board unavailable",
+        message="The kitchen queue is unavailable. Please try again shortly.",
+    ), 503
+
+
+@pages.route("/kitchen/login", methods=["GET", "POST"])
+def board_login():
+    """Open a kitchen session using the configured kitchen PIN."""
+    if request.method == "POST":
+        pin = current_app.config["KITCHEN_PIN"]
+        if pin and hmac.compare_digest(
+            request.form.get("pin", "").encode(), pin.encode()
+        ):
+            session["kitchen"] = True
+            return redirect(url_for(".board"), code=303)
+        flash(
+            "Incorrect PIN." if pin else "The kitchen PIN is not configured.", "error"
+        )
+    return render_template("kitchen/login.html")
+
+
+@pages.post("/kitchen/logout")
+def board_logout():
+    """Clear the kitchen session and return to the Staff menu."""
+    session.pop("kitchen", None)
+    return redirect(url_for("staff.mode_select"), code=303)
+
+
+@pages.get("/kitchen")
+def board():
+    """Display the restaurant's orders for the current day."""
+    if not session.get("kitchen"):
+        return redirect(url_for(".board_login"))
+    completed = request.args.get("view") == "completed"
+    orders = db.today_orders(completed)
+    columns = (
+        [("finished", "Completed", None, None)]
+        if completed
+        else [
+            ("pending", "Ordered", "start", "Start order"),
+            ("working", "In progress", "complete", "Mark completed"),
+        ]
+    )
+    return render_template(
+        "kitchen/board.html", orders=orders, columns=columns, completed=completed
+    )
+
+
+@pages.post("/kitchen/orders/<int:order_id>/<action>")
+def board_action(order_id, action):
+    """Advance a current-day order from its expected board column."""
+    if not session.get("kitchen"):
+        return redirect(url_for(".board_login"), code=303)
+    if action not in BOARD_ACTIONS:
+        return render_template(
+            "staff/error.html",
+            title="Unknown action",
+            message="Choose an action from the kitchen board.",
+        ), 404
+    previous, target = BOARD_ACTIONS[action]
+    try:
+        db.set_status(order_id, target, expected_today_status=previous)
+    except db.OrderNotTracked:
+        flash("That order is no longer on today's board.", "error")
+    except db.KitchenError as error:
+        flash(str(error), "error")
+    return redirect(url_for(".board"), code=303)
 
 
 @bp.errorhandler(psycopg.Error)
 @bp.errorhandler(RuntimeError)
 def database_error(error):
     """Return a safe message when the database is unavailable or misconfigured."""
-    current_app.logger.error("Kitchen database operation failed: %s", type(error).__name__)
-    return jsonify(error="The kitchen queue is unavailable. Please try again shortly."), 503
+    current_app.logger.error(
+        "Kitchen database operation failed: %s", type(error).__name__
+    )
+    return jsonify(
+        error="The kitchen queue is unavailable. Please try again shortly."
+    ), 503
 
 
 @bp.errorhandler(db.KitchenError)

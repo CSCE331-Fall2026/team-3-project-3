@@ -109,6 +109,19 @@ def active_orders(status=None):
         return _with_items(conn, rows)
 
 
+def today_orders(completed=False):
+    """Return today's active or completed orders in the restaurant timezone."""
+    wanted = ["finished"] if completed else list(ACTIVE_STATUSES)
+    with customer_db.connect() as conn:
+        rows = conn.execute(
+            f"""SELECT {_ORDER_FIELDS} {_ORDER_JOINS}
+            WHERE o.OrderDate = CURRENT_DATE AND k.status_code = ANY(%s)
+            ORDER BY o.OrderTime, k.order_id""",
+            (wanted,),
+        ).fetchall()
+        return _with_items(conn, rows)
+
+
 def recent_finished(minutes=15):
     """Return orders finished within the last few minutes, newest first."""
     with customer_db.connect() as conn:
@@ -134,18 +147,29 @@ def order(order_id):
         return _with_items(conn, rows)[0]
 
 
-def set_status(order_id, status):
+def set_status(order_id, status, *, expected_today_status=None):
     """Change an order's status and log it in one transaction; return the order."""
     if status not in TRANSITIONS:
         raise KitchenError("Unknown status.")
     with customer_db.connect() as conn:
         current = conn.execute(
-            "SELECT status_code FROM kitchen_order WHERE order_id = %s FOR UPDATE",
+            """SELECT k.status_code, o.OrderDate = CURRENT_DATE AS is_today
+            FROM kitchen_order k JOIN Orders o ON o.OrderID = k.order_id
+            WHERE k.order_id = %s FOR UPDATE OF k""",
             (order_id,),
         ).fetchone()
-        if not current:
+        if not current or (
+            expected_today_status is not None and not current["is_today"]
+        ):
             raise OrderNotTracked(order_id)
         if current["status_code"] != status:
+            if (
+                expected_today_status is not None
+                and current["status_code"] != expected_today_status
+            ):
+                raise KitchenError(
+                    "The order status changed. Check the board and try again."
+                )
             if status not in TRANSITIONS[current["status_code"]]:
                 raise KitchenError(
                     f"An order cannot go from {current['status_code']} to {status}."

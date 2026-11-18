@@ -1,0 +1,63 @@
+{# Render today's active or completed kitchen orders. #}
+
+{% extends "staff/base.html" %}
+{% block title %}Kitchen Order Board{% endblock %}
+{% block content %}
+  <div class="kitchen-board">
+    <header class="kitchen-toolbar">
+      <h1>Kitchen order board</h1>
+      <a class="btn btn-secondary" href="{{ url_for('staff.mode_select') }}">Staff menu</a>
+      <form method="post" action="{{ url_for('.board_logout') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="btn btn-secondary">Sign out</button>
+      </form>
+    </header>
+    <nav class="kitchen-toolbar" aria-label="Kitchen order views">
+      <a class="btn btn-secondary" href="{{ url_for('.board') }}"
+         {% if not completed %}aria-current="page"{% endif %}>Active orders</a>
+      <a class="btn btn-secondary" href="{{ url_for('.board', view='completed') }}"
+         {% if completed %}aria-current="page"{% endif %}>Completed orders</a>
+      <a class="btn btn-secondary"
+         href="{{ url_for('.board', view='completed' if completed else None) }}">Refresh orders</a>
+    </nav>
+    <div class="kitchen-columns">
+      {% for status, label, action, button_label in columns %}
+        <section class="kitchen-column" aria-labelledby="column-{{ status }}">
+          <h2 id="column-{{ status }}">{{ label }}</h2>
+          {% for order in orders if order.status == status %}
+            <article class="card kitchen-ticket">
+              <h3>Order #{{ order.order_id }}</h3>
+              <p>
+                {{ "Cashier" if order.source == "cashier" else "Online" }} ·
+                <time datetime="{{ order.placed_at }}">{{ order.placed_at[11:16] }}</time>
+              </p>
+              <ul>
+                {% for item in order["items"] %}
+                  <li>
+                    {{ item.quantity }} × {{ item.name }}
+                    {% if item.choices %}
+                      <ul>
+                        {% for choice in item.choices %}
+                          <li>{{ choice.quantity }} × {{ choice.name }}</li>
+                        {% endfor %}
+                      </ul>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+              {% if action %}
+                <form method="post" action="{{ url_for('.board_action', order_id=order.order_id, action=action) }}">
+                  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+                  <button class="btn btn-primary"
+                          aria-label="{{ button_label }} for order {{ order.order_id }}">{{ button_label }}</button>
+                </form>
+              {% endif %}
+            </article>
+          {% else %}
+            <p>No orders in this section today.</p>
+          {% endfor %}
+        </section>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}

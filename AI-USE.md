@@ -90,3 +90,9 @@ Codex applied formatting and documentation conventions across maintained source 
 One-time tools included pypdf for the original PDF, ReportLab for the updated PDF, Ruff's formatter for Python, clang-format for Java/C++, jsbeautifier/cssbeautifier for browser assets, djLint's formatter for Jinja, sqlparse for SQL spacing, and mdformat for Markdown. These tools were installed in a temporary environment; they are not application dependencies or required lint infrastructure.
 
 Verification: all 39 customer/staff integration tests passed against an isolated local PostgreSQL database; JavaScript syntax checks, Java compilation, C++ syntax checks, template compilation, source-token/AST comparisons, PDF text checks, and Git whitespace checks were performed. Formatting retained application behavior, apart from the explicitly described scraper exception handling and whitespace-tolerant test helper. No hosted database changes or deployment were performed. Live Google authorization and visual browser testing were not performed for this cleanup.
+
+## Kitchen staff order board (Codex)
+
+At the user's request, OpenAI Codex added a standalone Kitchen page to the Staff menu. Codex implemented the kitchen PIN form, the Ordered and In progress columns, the Completed orders view, and the forms that advance tickets. It reused the existing kitchen status migration and added restaurant-date filtering for the board and its status changes. Codex consulted the Neon and Neon Postgres skills and documented the kitchen setup in the README.
+
+Codex added an integration test for kitchen access, meal quantities, status changes, and exclusion of prior-day orders. All 51 integration tests passed against disposable local PostgreSQL. The hosted database and deployment were untouched, and the UI was verified through Flask responses without visual browser testing.

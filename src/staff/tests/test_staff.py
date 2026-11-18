@@ -423,3 +423,51 @@ def test_database_outage_shows_error_page_without_details(client, monkeypatch):
     response = client.get("/cashier")
     assert response.status_code == 503
     assert "secret" not in response.get_data(as_text=True)
+
+
+def test_kitchen_board_shows_only_today_and_advances_orders(database):
+    """Exercise kitchen access, date boundaries, ticket details, and completion."""
+    app = create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "testing-only",
+            "KITCHEN_PIN": "5678",
+            "MANAGER_PIN": "4321",
+        }
+    )
+    client = app.test_client()
+    with db.connect() as conn:
+        migration = db.ROOT / "src/kitchen/migrations/001_order_status.sql"
+        conn.execute(migration.read_text())
+        conn.execute("""
+            INSERT INTO Orders VALUES
+                (101, CURRENT_DATE, '12:00', 11),
+                (102, CURRENT_DATE - 1, '12:00', 11),
+                (103, CURRENT_DATE - 1, '12:00', 11);
+            UPDATE kitchen_order SET status_code = 'finished' WHERE order_id = 103;
+            INSERT INTO OrderItem VALUES (1, 101, 1, 1);
+            INSERT INTO OrderItemSelection VALUES (1, 3, 2);
+        """)
+
+    assert b'href="/kitchen"' in client.get("/staff").data
+    assert client.get("/kitchen").location == "/kitchen/login"
+    manager(client)
+    assert client.get("/kitchen").location == "/kitchen/login"
+    assert b"Incorrect PIN" in form(client, "/kitchen/login", {"pin": "wrong"}).data
+    ordered = form(client, "/kitchen/login", {"pin": "5678"}).data
+    assert b"Order #101" in ordered and b"Order #102" not in ordered
+    assert "2 × ORANGE CHICKEN".encode() in ordered
+    assert b"Start order for order 101" in ordered
+
+    assert client.post("/kitchen/orders/101/start").status_code == 403
+    assert b"no longer on today" in form(client, "/kitchen/orders/102/start").data
+    working = form(client, "/kitchen/orders/101/start").data
+    assert b"Mark completed for order 101" in working
+    assert b"Order #101" not in form(client, "/kitchen/orders/101/complete").data
+    assert b"The order status changed" in form(client, "/kitchen/orders/101/start").data
+
+    completed = client.get("/kitchen?view=completed").data
+    assert b"Order #101" in completed and b"Order #103" not in completed
+    assert b"Order #102" not in completed
+    form(client, "/kitchen/logout")
+    assert client.get("/kitchen").location == "/kitchen/login"
