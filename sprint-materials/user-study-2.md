@@ -26,33 +26,45 @@
   - Thought having menu items be editable would be useful
 - Observed behavior (hesitations, errors, friction): No friction observed
 ### Participant B — [cashier] (session run by: [Shakir])
-- Likert ratings: 
+- Likert ratings:
 - Notable quotes:
-  - 
-- Observed behavior (hesitations, errors, friction): 
+  -
+- Observed behavior (hesitations, errors, friction):
 
 ### Participant C — [kitchen] (session run by: [JP])
 - Likert ratings: Strongly Agree, Strongly Agree, n/a, n/a, n/a, n/a
 - Notable quotes:
   - Thought the interface was nice and simple
   - Suggested adding price to order tickets
-- Observed behavior (hesitations, errors, friction): Was able to operate it very easily 
+- Observed behavior (hesitations, errors, friction): Was able to operate it very easily
+
+Alternate likert-scale questions para customers
+1. Can you easily identify the points you have?
+2. can you easily utilize the points you have?
+3. Can you easily identify potential allergens in the food you were going to buy?
+4. If you were protein maxxing how easily could you find the protein and other macros in the
+   order?
+5. The interface is easily navigatible.
+6. Can you easily identify how many points you will get from an order?
+
 
 ### Participant D — [customer] (session run by: [Vishanth])
-- Likert ratings: 
+- Likert ratings:
 - Notable quotes:
-  - 
+  -
 - Observed behavior (hesitations, errors, friction):
-  
+
 ### Participant E — [customer] (session run by: [Max])
-- Likert ratings: 
+- Likert ratings: Strongly Agree, neutral (said didnt have enough to do anything), Strongly Agree,Strongly Agree, Agree, Strongly Agree
 concerns and comments:
-  - 
+  - said the whole website seemed fine but the rewards panel looked like slop
+  - also said that rewards should better display the goals.
 
 ## Proposed Design Moves (prioritized)
 | Priority | Proposed change | Evidence / justification | Sprint impact |
 |----------|-----------------|--------------------------|---------------|
 | 1 | Make menu items editable for managers | User thought it would be helpful | Minimal impact, will need to be one story |
-| 2 |  |  |  |
+| 2 | Renovating some of the UI (rewards) | User said it looked too generic as is | Minimal, should
+be rather quick to fix|
 | 3 |  |  |  |
 | 4 |  |  |  |
