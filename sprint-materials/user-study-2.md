@@ -31,11 +31,12 @@
   - 
 - Observed behavior (hesitations, errors, friction): 
 
-### Participant C — [cashier] (session run by: [JP])
-- Likert ratings: 
+### Participant C — [kitchen] (session run by: [JP])
+- Likert ratings: Strongly Agree, Strongly Agree, n/a, n/a, n/a, n/a
 - Notable quotes:
-  - 
-- Observed behavior (hesitations, errors, friction): 
+  - Thought the interface was nice and simple
+  - Suggested adding price to order tickets
+- Observed behavior (hesitations, errors, friction): Was able to operate it very easily 
 
 ### Participant D — [customer] (session run by: [Vishanth])
 - Likert ratings: 
