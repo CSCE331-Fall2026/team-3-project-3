@@ -23,4 +23,7 @@ should be your final product.*
 ## Sprint 3
 
 **Goal:** Ship the final product: refine the novel feature and all interfaces based on User Study 2 feedback, complete the manager trend-analysis and reporting suite, and harden accessibility, performance, and stability.
+- Make menu items editable
+- Cashiers have a way to let customers log in and use rewards
+- Change cashier `switch mode` button to toggle to all modes instead of just manager
 **Outcome:** Final deployed MVP with complete, polished workflows for every user type (cashier, manager, customer, [kitchen staff if 5-person team]), the fully realized novel feature, and verified WCAG 2.2 AA compliance *(Honors: translation on all interfaces and a responsive mobile customer experience)*.
