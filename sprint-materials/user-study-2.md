@@ -64,7 +64,6 @@ concerns and comments:
 | Priority | Proposed change | Evidence / justification | Sprint impact |
 |----------|-----------------|--------------------------|---------------|
 | 1 | Make menu items editable for managers | User thought it would be helpful | Minimal impact, will need to be one story |
-| 2 | Renovating some of the UI (rewards) | User said it looked too generic as is | Minimal, should
-be rather quick to fix|
+| 2 | Renovating some of the UI (rewards) | User said it looked too generic as is | Minimal, should be rather quick to fix|
 | 3 |  |  |  |
 | 4 |  |  |  |
