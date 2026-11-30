@@ -49,10 +49,11 @@ Alternate likert-scale questions para customers
 
 
 ### Participant D — [customer] (session run by: [Vishanth])
-- Likert ratings:
+- Likert ratings: Strongly Agree, Agree, Strongly Agree, Agree, Agree, Strongly Agree
 - Notable quotes:
-  -
+  - Points are easy to see with the header showing name, tier, and point balance, and the rewards panel showing the tier, earning rate, and a progress bar towards the next tier
 - Observed behavior (hesitations, errors, friction):
+  - Customers can see their points and allergens easily, but redeeming rewards feels like it requires too many points for new members.
 
 ### Participant E — [customer] (session run by: [Max])
 - Likert ratings: Strongly Agree, neutral (said didnt have enough to do anything), Strongly Agree,Strongly Agree, Agree, Strongly Agree
@@ -65,5 +66,5 @@ concerns and comments:
 |----------|-----------------|--------------------------|---------------|
 | 1 | Make menu items editable for managers | User thought it would be helpful | Minimal impact, will need to be one story |
 | 2 | Renovating some of the UI (rewards) | User said it looked too generic as is | Minimal, should be rather quick to fix|
-| 3 |  |  |  |
+| 3 | Lower redemption costs or add a cheaper reward | a bowl costs 1,000 points which is around $100 of spending | Minimal, change the point costs in REDEMPTION_POINTS or add lower tier item |
 | 4 |  |  |  |
