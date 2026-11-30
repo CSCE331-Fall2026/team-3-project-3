@@ -25,11 +25,13 @@
   - Liked overall interface
   - Thought having menu items be editable would be useful
 - Observed behavior (hesitations, errors, friction): No friction observed
-### Participant B — [cashier] (session run by: [Shakir])
-- Likert ratings:
+
+### Participant B — [kitchen] (session run by: [Shakir])
+- Likert ratings: Strongly Agree, Strongly Agree, n/a, n/a, n/a, n/a
 - Notable quotes:
-  -
-- Observed behavior (hesitations, errors, friction):
+  - Very straightforward and easy to use.
+  - Suggested potential inventory status to see what's low to prepare new batches
+- Observed behavior (hesitations, errors, friction): No friction observed
 
 ### Participant C — [kitchen] (session run by: [JP])
 - Likert ratings: Strongly Agree, Strongly Agree, n/a, n/a, n/a, n/a
@@ -38,13 +40,13 @@
   - Suggested adding price to order tickets
 - Observed behavior (hesitations, errors, friction): Was able to operate it very easily
 
-Alternate likert-scale questions para customers
+Alternate Likert-scale questions for customers
 1. Can you easily identify the points you have?
-2. can you easily utilize the points you have?
+2. Can you easily utilize the points you have?
 3. Can you easily identify potential allergens in the food you were going to buy?
-4. If you were protein maxxing how easily could you find the protein and other macros in the
+4. If you were protein maxxing, how easily could you find the protein and other macros in the
    order?
-5. The interface is easily navigatible.
+5. The interface is easily navigable.
 6. Can you easily identify how many points you will get from an order?
 
 
@@ -56,9 +58,9 @@ Alternate likert-scale questions para customers
   - Customers can see their points and allergens easily, but redeeming rewards feels like it requires too many points for new members.
 
 ### Participant E — [customer] (session run by: [Max])
-- Likert ratings: Strongly Agree, neutral (said didnt have enough to do anything), Strongly Agree,Strongly Agree, Agree, Strongly Agree
+- Likert ratings: Strongly Agree, neutral (said didn't have enough to do anything), Strongly Agree, Strongly Agree, Agree, Strongly Agree
 concerns and comments:
-  - said the whole website seemed fine but the rewards panel looked like slop
+  - said the whole website seemed fine, but the rewards panel looked like slop
   - also said that rewards should better display the goals.
 
 ## Proposed Design Moves (prioritized)
@@ -66,5 +68,5 @@ concerns and comments:
 |----------|-----------------|--------------------------|---------------|
 | 1 | Make menu items editable for managers | User thought it would be helpful | Minimal impact, will need to be one story |
 | 2 | Renovating some of the UI (rewards) | User said it looked too generic as is | Minimal, should be rather quick to fix|
-| 3 | Lower redemption costs or add a cheaper reward | a bowl costs 1,000 points which is around $100 of spending | Minimal, change the point costs in REDEMPTION_POINTS or add lower tier item |
+| 3 | Lower redemption costs or add a cheaper reward | A bowl costs 1,000 points, which is around $100 of spending | Minimal, change the point costs in REDEMPTION_POINTS or add lower tier item |
 | 4 |  |  |  |
