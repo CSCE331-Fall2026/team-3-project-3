@@ -6,7 +6,7 @@ ______________________________________________________________________
 
 ## Meeting 1 — Sprint Planning
 
-- **Date/time:** 2026-11-10, ~30 minutes
+- **Date/time:** 2026-11-30, ~30 minutes
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** Null
 
@@ -23,4 +23,20 @@ vishanth need to have a way to store email in db - story 6
 
 **Blockers raised:**
 
+
+## Meeting 2 — Sprint Planning
+
+- **Date/time:** 2026-12-01, ~20 minutes
+- **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
+- **Absent:** Null
+
+**Decisions made and progress:**
+backend working fervently on getting the db support for customer emails
+backend will adjourne the story 4 until complete
+frontend waiting patiently
+
+
+**Blockers raised:**
+jp waiting on db to get emails/acc setup
+backend without blockers
 
