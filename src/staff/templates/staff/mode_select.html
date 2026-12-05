@@ -13,7 +13,8 @@
       <h2>Select a mode</h2>
       <a class="btn btn-primary btn-big" href="{{ url_for('staff.cashier') }}">Cashier</a>
       <a class="btn btn-secondary btn-big"
-         href="{{ url_for('staff.manager_login') }}">Manager</a>
+         href="{{ url_for('staff.manager_login') }}"
+         {% if session.get('staff_cart') %}data-confirm-link="The current order will be discarded. Switch to manager mode?"{% endif %}>Manager</a>
       <a class="btn btn-secondary btn-big" href="{{ url_for('kitchen_pages.board') }}">Kitchen</a>
       <a class="btn btn-light btn-big" href="{{ url_for('customer.index') }}">Customer ordering</a>
     </div>

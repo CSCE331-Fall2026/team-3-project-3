@@ -13,9 +13,7 @@
               data-alert="Inventory view is manager only.">INV.</button>
       <button class="tab" type="button" data-alert="Reports view is manager only.">REP.</button>
     </div>
-    <a class="btn btn-light"
-       href="{{ url_for('staff.manager_login') }}"
-       {% if lines %}data-confirm-link="The current order will be discarded. Switch to manager mode?"{% endif %}>Switch Mode</a>
+    <a class="btn btn-light" href="{{ url_for('staff.mode_select') }}">Switch Mode</a>
   </nav>
 {% endblock %}
 {% block content %}

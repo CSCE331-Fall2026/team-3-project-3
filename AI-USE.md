@@ -130,3 +130,7 @@ At the user's request, OpenAI Codex added a Restock report page to the kitchen s
 Codex added integration coverage for kitchen sign-in, navigation, and report filtering, including items exactly at the minimum. All 54 integration tests passed against disposable local PostgreSQL. Verification used Flask responses.
 
 At the user's follow-up request, Codex updated the kitchen navigation to show Active, Completed, and Low inventory tabs and a Refresh control. The Low inventory tab opens the restock report, and Refresh reloads the current view. Codex verified the selected tabs and refresh destinations in integration tests. All 54 tests passed against local PostgreSQL.
+
+## Cashier mode selection (Codex)
+
+At the user's request, OpenAI Codex updated the cashier's Switch Mode button to open the shared mode menu for Cashier, Manager, Kitchen, and Customer ordering. Codex moved the active-order confirmation to the Manager option, so cashiers can open the menu and return to their order. Codex verified the rendered links, confirmation, and cart retention with Flask's test client using mocked database calls.
