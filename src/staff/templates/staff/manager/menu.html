@@ -6,7 +6,7 @@
   <div class="page">
     <div class="page-top">
       <div>
-        <h2>Menu Prices</h2>
+        <h2>Menu Items</h2>
         <p class="muted small">New prices apply to future orders only. Past orders keep the totals they were charged.</p>
       </div>
       <div class="actions">
@@ -15,13 +15,19 @@
         <a class="btn btn-secondary" href="{{ url_for('staff.menu_add') }}">+ Add Item</a>
       </div>
     </div>
-    {% call editable_table(url_for('staff.menu_page'), [('Menu Item',''),('Price','num'),('',''),('','')],
+    {% call editable_table(url_for('staff.menu_page'), [('Menu Item',''),('Classification',''),('Price','num'),('',''),('',''),('','')],
       items, 'menu items', '$', 'Update {n} price(s)? New prices apply to future orders only.') %}
       {% for it in items %}
         <tr data-row>
           <td>{{ it.name }}</td>
+          <td>{{ it.category }}</td>
           {{ value_cell(it.id, it.price, '$') }}
           <td class="unsaved-cell"></td>
+          <td class="row-action">
+            <a class="link-btn"
+               href="{{ url_for('staff.menu_edit', item_id=it.id) }}"
+               aria-label="Edit {{ it.name }}">Edit</a>
+          </td>
           <td class="row-action">
             <button class="link-btn" form="disc-{{ it.id }}">Discontinue</button>
           </td>

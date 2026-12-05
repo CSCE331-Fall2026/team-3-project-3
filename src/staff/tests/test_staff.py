@@ -341,6 +341,34 @@ def test_menu_management(client):
     assert (float(row["price"]), row["active"]) == (9.5, True)
 
 
+def test_menu_edit_updates_classification_and_replaces_recipe(client):
+    """Verify that menu editing preloads the recipe and saves both changes together."""
+    path = "/manager/menu/6/edit"
+    assert client.get(path).status_code == 302
+    manager(client)
+    assert f'href="{path}"' in client.get("/manager/menu").get_data(as_text=True)
+    page = client.get(path).get_data(as_text=True)
+    assert "Old Sauce (discontinued)" in page
+    assert re.search(r'name="qty_5"[^>]+value="1.0"', page)
+    assert "<option selected>Appetizers</option>" in page
+    invalid = form(client, path, {"category": "Meals", "qty_5": "2"})
+    assert "Discontinued ingredients can only be kept or removed." in invalid.get_data(
+        as_text=True
+    )
+    assert one("SELECT Category FROM MenuItem WHERE MenuItemID = 6") == [
+        {"category": "Appetizers"}
+    ]
+    assert flashes(
+        form(client, path, {"category": "Meals", "entree_count": "2", "qty_1": "1.25"})
+    ) == ["&#34;EGG ROLL&#34; was updated."]
+    row = one("SELECT Category, EntreeCount, Price FROM MenuItem WHERE MenuItemID = 6")[0]
+    assert (row["category"], row["entreecount"], row["price"]) == ("Meals", 2, 2)
+    assert one(
+        "SELECT InventoryID, QuantityRequired FROM MenuItemInventory WHERE MenuItemID = 6"
+    ) == [{"inventoryid": 1, "quantityrequired": 1.25}]
+    assert "<span>Entree 2</span>" in client.get("/cashier/meal/6").get_data(as_text=True)
+
+
 def test_menu_reactivation_preserves_item_and_recipe(client):
     """Verify that menu reactivation preserves item and recipe."""
     manager(client)

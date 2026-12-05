@@ -3,6 +3,7 @@
 import hmac
 import math
 from datetime import datetime, timedelta
+from decimal import Decimal
 from functools import wraps
 from zoneinfo import ZoneInfo
 
@@ -667,6 +668,73 @@ def menu_reactivate():
     )
 
 
+def parse_recipe(form, inventory):
+    """Read valid, nonblank ingredient quantities from the menu form."""
+    ingredients = {}
+    for inv in inventory:
+        value = form.get(f"qty_{inv['id']}", "").strip()
+        if not value:
+            continue
+        if not db.valid_recipe_qty(value):
+            raise DBError(
+                f"Quantity for {inv['name']} must be positive, at most "
+                "9,999,999.999, with at most three decimal places."
+            )
+        ingredients[inv["id"]] = Decimal(value)
+    return ingredients
+
+
+@bp.route("/manager/menu/<int:item_id>/edit", methods=["GET", "POST"])
+@manager_required
+def menu_edit(item_id):
+    """Render and save the classification and recipe of an active menu item."""
+    try:
+        item = db.active_menu_item(item_id)
+        inventory = db.fetch_menu_recipe(item_id)
+    except DB_ERRORS as exc:
+        flash("Could not open menu item: " + db.error_message(exc), "error")
+        return redirect(url_for(".menu_page"))
+
+    form = {
+        f"qty_{inv['id']}": inv["qty"] for inv in inventory if inv["qty"] is not None
+    }
+    form.update(category=item["category"], entree_count=item["entree_count"] or 1)
+    error = None
+    if request.method == "POST":
+        form = request.form
+        category = form.get("category")
+        try:
+            if category not in MENU_CATEGORIES:
+                raise DBError("Choose a classification.")
+            entree_count = 0
+            if category == "Meals":
+                count = form.get("entree_count", str(item["entree_count"] or 1))
+                if count not in {"1", "2", "3", str(item["entree_count"] or 1)}:
+                    raise DBError("Enter the number of included entrees for this meal.")
+                entree_count = int(count)
+            known_fields = {f"qty_{inv['id']}" for inv in inventory}
+            if any(
+                key.startswith("qty_") and value.strip() and key not in known_fields
+                for key, value in form.items()
+            ):
+                raise DBError("A selected ingredient is no longer available.")
+            ingredients = parse_recipe(form, inventory)
+            db.update_menu_item(item_id, category, entree_count, ingredients)
+            flash(f'"{item["name"]}" was updated.', "success")
+            return redirect(url_for(".menu_page"))
+        except DB_ERRORS as exc:
+            error = db.error_message(exc)
+    return render_template(
+        "staff/manager/add_menu_item.html",
+        page="Menu",
+        item=item,
+        form=form,
+        error=error,
+        inventory=inventory,
+        categories=MENU_CATEGORIES,
+    )
+
+
 @bp.route("/manager/menu/add", methods=["GET", "POST"])
 @manager_required
 def menu_add():
@@ -695,28 +763,14 @@ def menu_add():
         elif category not in MENU_CATEGORIES:
             error = "Choose a category."
         else:
-            ingredients = {}
-            for inv in inventory:
-                text = form.get(f"qty_{inv['id']}", "").strip()
-                if not text:
-                    continue
-                if not db.valid_recipe_qty(text):
-                    error = (
-                        f"Quantity for {inv['name']} must be positive, at most "
-                        "9,999,999.999, with at most three decimal places."
-                    )
-                    break
-                ingredients[inv["id"]] = float(text)
-            if not error:
-                try:
-                    _, reactivated = db.insert_menu_item(
-                        name, category, price, ingredients
-                    )
-                    verb = "reactivated on" if reactivated else "added to"
-                    flash(f'"{name}" was {verb} the menu.', "success")
-                    return redirect(url_for(".menu_page"))
-                except DB_ERRORS as exc:
-                    error = "Could not add menu item: " + db.error_message(exc)
+            try:
+                ingredients = parse_recipe(form, inventory)
+                _, reactivated = db.insert_menu_item(name, category, price, ingredients)
+                verb = "reactivated on" if reactivated else "added to"
+                flash(f'"{name}" was {verb} the menu.', "success")
+                return redirect(url_for(".menu_page"))
+            except DB_ERRORS as exc:
+                error = "Could not add menu item: " + db.error_message(exc)
     return render_template(
         "staff/manager/add_menu_item.html",
         page="Menu",

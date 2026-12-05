@@ -4,8 +4,9 @@
 {% block content %}
   <form class="card dialog wide" method="post">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <h2>Add Menu Item</h2>
+    <h2>{{ 'Edit ' ~ item.name if item else 'Add Menu Item' }}</h2>
     <div class="form-grid">
+      {% if not item %}
       <label for="name">Name</label><input class="field"
                                            id="name"
                                            name="name"
@@ -19,10 +20,23 @@
                                              min="0"
                                              step="0.01"
                                              value="{{ form.price }}">
-      <label for="category">Category</label>
+      {% endif %}
+      <label for="category">{{ 'Classification' if item else 'Category' }}</label>
       <select class="field" id="category" name="category">
         {% for c in categories %}<option {{ 'selected' if form.category == c }}>{{ c }}</option>{% endfor %}
       </select>
+      {% if item %}
+        {% set selected_count = form.get('entree_count', item.entree_count or 1)|string %}
+        <label for="entree-count">Included entrees (meals only)</label>
+        <select class="field" id="entree-count" name="entree_count">
+          {% for count in [1, 2, 3] %}
+            <option {{ 'selected' if selected_count == count|string }}>{{ count }}</option>
+          {% endfor %}
+          {% if item.entree_count > 3 %}
+            <option {{ 'selected' if selected_count == item.entree_count|string }}>{{ item.entree_count }}</option>
+          {% endif %}
+        </select>
+      {% endif %}
     </div>
     <p class="muted small">Recipe: enter quantities in the listed units; leave unused ingredients blank.</p>
     <div class="table-wrap recipe">
@@ -38,12 +52,13 @@
           {% for inv in inventory %}
             {% set key = 'qty_' ~ inv.id %}
             <tr>
-              <td>{{ inv.name }}</td>
+              <td>{{ inv.name }}{% if item and not inv.active %} (discontinued){% endif %}</td>
               <td>{{ inv.unit }}</td>
               <td class="num">
                 <input class="cell-input"
                        type="number"
                        name="{{ key }}"
+                       aria-label="Quantity for {{ inv.name }}"
                        min="0"
                        step="0.001"
                        value="{{ form[key] }}">
@@ -53,11 +68,15 @@
         </tbody>
       </table>
     </div>
-    <p class="muted small">Reactivating a discontinued item preserves its existing recipe.</p>
+    {% if item %}
+      <p class="muted small">Clear a quantity to remove the ingredient. Discontinued ingredients can be kept or removed.</p>
+    {% else %}
+      <p class="muted small">Reactivating a discontinued item preserves its existing recipe.</p>
+    {% endif %}
     <p class="error">{{ error or '' }}</p>
     <div class="actions">
       <a class="btn btn-secondary" href="{{ url_for('staff.menu_page') }}">Cancel</a>
-      <button class="btn btn-primary" {{ 'disabled' if not inventory }}>Add Item</button>
+      <button class="btn btn-primary" {{ 'disabled' if not item and not inventory }}>{{ 'Save Changes' if item else 'Add Item' }}</button>
     </div>
   </form>
 {% endblock %}

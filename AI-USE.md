@@ -116,3 +116,9 @@ Codex prepared a migration for the production branch using the text labels and d
 At the user's subsequent request, Codex replaced the unapplied text migration with a Boolean migration, removed text normalization from the customer API, and applied the Boolean migration to Neon dev. Codex verified all ten column types and compared all 158 nutrition rows before committing. All 52 integration tests passed. Production was outside this change.
 
 After dev was refreshed, Codex removed the menu query's dependency on the unused `allergen_data_source` column and tested the menu with that column absent. All 52 integration tests passed, and headless Chrome verified the Eggs icon beneath Orange Chicken using the refreshed dev data.
+
+## Manager menu item editing (Codex)
+
+At the user's request, OpenAI Codex added a manager-only editor for active menu items. The editor loads the current classification and recipe, lets managers add, remove, or adjust ingredient quantities, and lets them set the included entrée count for meals. Codex reused the existing menu and inventory tables and saved classification and recipe changes in one transaction. Codex consulted the Neon and Neon Postgres skills for database workflow guidance.
+
+Codex added an integration test covering manager access, recipe loading, rollback when a discontinued ingredient quantity is changed, and cashier meal selection after reclassification. All 53 integration tests passed against disposable local PostgreSQL.

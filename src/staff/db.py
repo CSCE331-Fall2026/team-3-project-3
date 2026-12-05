@@ -174,7 +174,7 @@ def discontinue_inventory_item(inventory_id):
 def fetch_menu_items(active=True):
     """Read menu records filtered by active status."""
     return query(
-        "SELECT MenuItemID AS id, MenuItemName AS name, Price AS price "
+        "SELECT MenuItemID AS id, MenuItemName AS name, Price AS price, Category AS category "
         "FROM MenuItem WHERE Active = %s ORDER BY MenuItemID",
         (active,),
     )
@@ -200,6 +200,59 @@ def valid_recipe_qty(qty):
     if not d.is_finite() or d <= 0 or d > Decimal("9999999.999"):
         return False
     return -d.normalize().as_tuple().exponent <= 3
+
+
+def fetch_menu_recipe(menu_item_id):
+    """List active ingredients and any discontinued ingredients in this recipe."""
+    return query(
+        "SELECT i.InventoryID AS id, i.ItemName AS name, i.Unit AS unit, "
+        "i.Active AS active, r.QuantityRequired AS qty FROM Inventory i "
+        "LEFT JOIN MenuItemInventory r ON r.InventoryID = i.InventoryID "
+        "AND r.MenuItemID = %s WHERE i.Active OR r.InventoryID IS NOT NULL "
+        "ORDER BY i.ItemName, i.InventoryID",
+        (menu_item_id,),
+    )
+
+
+def write_menu_recipe(conn, menu_item_id, ingredients):
+    """Write recipe rows after the caller validates the ingredients."""
+    if ingredients:
+        conn.cursor().executemany(
+            "INSERT INTO MenuItemInventory (MenuItemID, InventoryID, QuantityRequired) "
+            "VALUES (%s, %s, %s)",
+            [(menu_item_id, inv_id, qty) for inv_id, qty in ingredients.items()],
+        )
+
+
+def update_menu_item(menu_item_id, category, entree_count, ingredients):
+    """Update an active item's category and replace its recipe atomically."""
+    with transaction() as conn:
+        # Acquire these locks before inventory locks, matching checkout's table order.
+        conn.execute("LOCK TABLE MenuItem, MenuItemInventory IN ROW EXCLUSIVE MODE")
+        updated = conn.execute(
+            "UPDATE MenuItem SET Category = %s, EntreeCount = %s "
+            "WHERE MenuItemID = %s AND Active",
+            (category, entree_count, menu_item_id),
+        )
+        if not updated.rowcount:
+            raise DBError("This menu item is no longer active.")
+        if ingredients:
+            rows = conn.execute(
+                "SELECT i.InventoryID AS id, i.Active AS active, r.QuantityRequired AS qty "
+                "FROM Inventory i LEFT JOIN MenuItemInventory r "
+                "ON r.InventoryID = i.InventoryID AND r.MenuItemID = %s "
+                "WHERE i.InventoryID = ANY(%s) ORDER BY i.InventoryID FOR UPDATE OF i",
+                (menu_item_id, list(ingredients)),
+            ).fetchall()
+            if len(rows) != len(ingredients) or any(
+                not row["active"] and row["qty"] != ingredients[row["id"]]
+                for row in rows
+            ):
+                raise DBError("Discontinued ingredients can only be kept or removed.")
+        conn.execute(
+            "DELETE FROM MenuItemInventory WHERE MenuItemID = %s", (menu_item_id,)
+        )
+        write_menu_recipe(conn, menu_item_id, ingredients)
 
 
 def insert_menu_item(name, category, price, ingredients):
@@ -251,12 +304,7 @@ def insert_menu_item(name, category, price, ingredients):
             "VALUES (%s, %s, %s, %s, TRUE)",
             (new_id, name, category, price),
         )
-        if ingredients:
-            conn.cursor().executemany(
-                "INSERT INTO MenuItemInventory (MenuItemID, InventoryID, QuantityRequired) "
-                "VALUES (%s, %s, %s)",
-                [(new_id, i, q) for i, q in ingredients.items()],
-            )
+        write_menu_recipe(conn, new_id, ingredients)
     return new_id, False
 
 
@@ -324,7 +372,7 @@ def menu_for_category(category):
 def active_menu_item(menu_item_id):
     """Read a menu item only when it is active."""
     row = query_one(
-        "SELECT MenuItemID AS id, MenuItemName AS name, Price AS price, "
+        "SELECT MenuItemID AS id, MenuItemName AS name, Price AS price, Category AS category, "
         "COALESCE(EntreeCount, 0) AS entree_count "
         "FROM MenuItem WHERE MenuItemID = %s AND Active = TRUE",
         (menu_item_id,),
