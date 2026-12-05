@@ -61,7 +61,11 @@ def database(monkeypatch):
         """)
     with db.connect() as conn:
         # Exercise the real migrations, including reapplication.
-        for name in ("001_customer_ordering.sql", "002_customer_rewards.sql"):
+        for name in (
+            "001_customer_ordering.sql",
+            "002_customer_rewards.sql",
+            "004_customer_email.sql",
+        ):
             migration = (Path(__file__).parents[1] / "migrations" / name).read_text()
             conn.execute(migration)
             conn.execute(migration)
@@ -277,12 +281,39 @@ def test_google_callback_and_failure(client, monkeypatch):
             "userinfo": {
                 "sub": "google-sub",
                 "name": "Google Customer",
+                "email": "customer@example.com",
                 "email_verified": True,
             }
         },
     )
     assert client.get("/auth/google/callback").status_code == 302
     assert client.get("/api/session").json["customer"]["full_name"] == "Google Customer"
+    with db.connect() as conn:
+        customer_id = conn.execute(
+            "SELECT customer_id FROM customer_google_identity WHERE google_subject=%s",
+            ("google-sub",),
+        ).fetchone()["customer_id"]
+        assert conn.execute(
+            "SELECT email FROM customer WHERE customer_id=%s", (customer_id,)
+        ).fetchone()["email"] == "customer@example.com"
+    post(client, "/auth/logout", {})
+    monkeypatch.setattr(
+        google,
+        "authorize_access_token",
+        lambda: {
+            "userinfo": {
+                "sub": "google-sub",
+                "name": "Google Customer",
+                "email": "updated@example.com",
+                "email_verified": True,
+            }
+        },
+    )
+    assert client.get("/auth/google/callback").status_code == 302
+    with db.connect() as conn:
+        assert conn.execute(
+            "SELECT email FROM customer WHERE customer_id=%s", (customer_id,)
+        ).fetchone()["email"] == "updated@example.com"
     post(client, "/auth/logout", {})
     monkeypatch.setattr(
         google,

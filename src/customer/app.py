@@ -136,7 +136,7 @@ def callback():
         if not info or not info.get("sub") or info.get("email_verified") is not True:
             raise ValueError("Google identity is not verified.")
         customer_id = db.google_customer(
-            info["sub"], info.get("name") or "Panda customer"
+            info["sub"], info.get("name") or "Panda customer", info.get("email")
         )
     except (OAuthError, ValueError, RequestException):
         return redirect(url_for(".index", auth_error="failed"))

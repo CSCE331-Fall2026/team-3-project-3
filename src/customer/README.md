@@ -17,6 +17,7 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 ```
 
 Apply `src/customer/migrations/001_customer_ordering.sql` using the dev database SQL editor, or `psql` with your dev connection. The migration adds Google identity and customer order association tables. It preserves existing customer rows. The original POS tables must already exist, including `MenuItem.EntreeCount`, `MenuItemInventory`, `Inventory.Active`, and `OrderItemSelection` from the existing meal ordering implementation. The app never creates or modifies schema during a request.
+Also apply `src/customer/migrations/004_customer_email.sql` to add the nullable `customer.email` field. Existing Google-linked customers' emails are populated the next time they sign in; unlinked customer records are not automatically claimed.
 
 The customer menu reads nutrition and allergen data from `Nutritional_value`. To populate or refresh the table in a dev database, run `python3 generate_nutritional_value.py > /tmp/menu-nutrition.sql` from the repository root, then run the generated SQL using your direct dev database connection. The meal builder adds one listed serving per selected portion, including repeated items and extras. An unavailable nutrient means one or more selected portions lack a value for it.
 
@@ -38,7 +39,7 @@ http://127.0.0.1:5000/auth/google/callback
 
 Set `GOOGLE_REDIRECT_URI` to the same URI. In deployment, use your HTTPS origin, set `CUSTOMER_SECURE_COOKIE=true`, and keep the secret consistent across server instances. The login uses Authlib's OpenID Connect flow, including state/nonce verification and PKCE. No Google tokens or credentials are sent to the browser application.
 
-Accounts are linked by verified Google subject, never by matching a name or phone number. First login creates a customer row with an empty phone number; this app does not collect phone numbers. Existing sample customer rows have no identity proof and are not automatically claimed. Points are displayed but earning/redemption rules are outside this interface.
+Accounts are linked by verified Google subject, never by matching a name or phone number. First login creates a customer row with an empty phone number and saves the verified Google email; later sign-ins refresh that email. This app does not collect phone numbers. Existing sample customer rows have no identity proof and are not automatically claimed. Points are displayed but earning/redemption rules are outside this interface.
 
 ## Previous orders
 

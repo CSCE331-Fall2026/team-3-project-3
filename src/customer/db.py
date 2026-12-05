@@ -335,8 +335,8 @@ def checkout(
         return receipt
 
 
-def google_customer(subject, name):
-    """Find or create the customer associated with a verified Google subject."""
+def google_customer(subject, name, email=None):
+    """Find or create a customer associated with a verified Google subject."""
     with connect() as conn:
         conn.execute("LOCK TABLE customer IN EXCLUSIVE MODE")
         row = conn.execute(
@@ -344,13 +344,19 @@ def google_customer(subject, name):
             (subject,),
         ).fetchone()
         if row:
+            if email:
+                conn.execute(
+                    "UPDATE customer SET email=%s WHERE customer_id=%s",
+                    (email, row["customer_id"]),
+                )
             return row["customer_id"]
         customer_id = conn.execute(
             "SELECT COALESCE(MAX(customer_id),0)+1 AS id FROM customer"
         ).fetchone()["id"]
         conn.execute(
-            "INSERT INTO customer(customer_id,phone,points,full_name) VALUES (%s,%s,0,%s)",
-            (customer_id, "", name[:150]),
+            """INSERT INTO customer(customer_id,phone,points,full_name,email)
+            VALUES (%s,%s,0,%s,%s)""",
+            (customer_id, "", name[:150], email),
         )
         conn.execute(
             "INSERT INTO customer_google_identity(google_subject,customer_id) VALUES (%s,%s)",
