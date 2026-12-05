@@ -1,5 +1,14 @@
 # Changelog
 
+## Manager accessibility
+
+- Added accessible labels for inventory quantities and menu prices, meaningful table headers, first-level page headings, and a non-empty order dialog heading.
+- Replaced the Reports page's self-links with labeled GET buttons that preserve report query parameters.
+
+## Google customer email
+
+- Added nullable `customer.email` storage for verified Google emails. New Google-linked customers save their email at sign-in, and returning linked customers refresh it on their next sign-in.
+
 ## Nutrition status columns
 
 - Added `src/customer/migrations/003_boolean_allergen_statuses.sql` to convert existing text allergen and gluten-free statuses to Boolean and standardized the customer menu on Boolean flags.
