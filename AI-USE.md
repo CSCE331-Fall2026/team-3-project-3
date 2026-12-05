@@ -122,3 +122,11 @@ After dev was refreshed, Codex removed the menu query's dependency on the unused
 At the user's request, OpenAI Codex added a manager-only editor for active menu items. The editor loads the current classification and recipe, lets managers add, remove, or adjust ingredient quantities, and lets them set the included entrée count for meals. Codex reused the existing menu and inventory tables and saved classification and recipe changes in one transaction. Codex consulted the Neon and Neon Postgres skills for database workflow guidance.
 
 Codex added an integration test covering manager access, recipe loading, rollback when a discontinued ingredient quantity is changed, and cashier meal selection after reclassification. All 53 integration tests passed against disposable local PostgreSQL.
+
+## Kitchen restock report (Codex)
+
+At the user's request, OpenAI Codex added a Restock report page to the kitchen staff area and linked it from the active and completed order views. The page uses the existing kitchen PIN session and manager restock query to show active inventory at or below its minimum, with quantities and units.
+
+Codex added integration coverage for kitchen sign-in, navigation, and report filtering, including items exactly at the minimum. All 54 integration tests passed against disposable local PostgreSQL. Verification used Flask responses.
+
+At the user's follow-up request, Codex updated the kitchen navigation to show Active, Completed, and Low inventory tabs and a Refresh control. The Low inventory tab opens the restock report, and Refresh reloads the current view. Codex verified the selected tabs and refresh destinations in integration tests. All 54 tests passed against local PostgreSQL.

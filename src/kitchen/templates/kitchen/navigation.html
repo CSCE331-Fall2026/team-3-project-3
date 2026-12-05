@@ -1,0 +1,14 @@
+{# Link to the kitchen order views and restock report. #}
+
+{% set on_board = request.endpoint == 'kitchen_pages.board' %}
+{% set refresh_url = url_for('.board', view='completed' if completed else None)
+   if on_board else url_for('.restock') %}
+<nav class="kitchen-toolbar" aria-label="Kitchen views">
+  <a class="btn btn-secondary" href="{{ url_for('.board') }}"
+     {% if on_board and not completed %}aria-current="page"{% endif %}>Active</a>
+  <a class="btn btn-secondary" href="{{ url_for('.board', view='completed') }}"
+     {% if on_board and completed %}aria-current="page"{% endif %}>Completed</a>
+  <a class="btn btn-secondary" href="{{ url_for('.restock') }}"
+     {% if not on_board %}aria-current="page"{% endif %}>Low inventory</a>
+  <a class="btn btn-secondary" href="{{ refresh_url }}">Refresh</a>
+</nav>

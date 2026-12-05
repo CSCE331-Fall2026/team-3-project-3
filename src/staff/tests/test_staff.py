@@ -453,6 +453,33 @@ def test_database_outage_shows_error_page_without_details(client, monkeypatch):
     assert "secret" not in response.get_data(as_text=True)
 
 
+def test_kitchen_restock_requires_pin_and_shows_current_low_inventory(client):
+    """Check kitchen access, the empty report, and active stock at or below minimum."""
+    client.application.config["KITCHEN_PIN"] = "5678"
+    path = "/kitchen/restock"
+    assert client.get(path).location == "/kitchen/login"
+    login = client.post(
+        "/kitchen/login", data={"pin": "5678", "csrf": csrf(client)}
+    )
+    assert login.location == "/kitchen"
+    assert b"No active inventory items need restocking." in client.get(path).data
+
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE Inventory SET Quantity = Minimum_Threshold WHERE InventoryID = 2"
+        )
+        conn.execute("UPDATE Inventory SET Quantity = 0 WHERE InventoryID = 3")
+
+    report = client.get(path)
+    assert report.status_code == 200
+    assert b'aria-current="page">Low inventory</a>' in report.data
+    assert b'href="/kitchen/restock">Refresh</a>' in report.data
+    assert b"White Rice" in report.data and b"Chicken" in report.data
+    assert b"Tea Concentrate" not in report.data and b"Old Sauce" not in report.data
+    form(client, "/kitchen/logout")
+    assert client.get(path).location == "/kitchen/login"
+
+
 def test_kitchen_board_shows_only_today_and_advances_orders(database):
     """Exercise kitchen access, date boundaries, ticket details, and completion."""
     app = create_app(
@@ -486,6 +513,9 @@ def test_kitchen_board_shows_only_today_and_advances_orders(database):
     assert b"Order #101" in ordered and b"Order #102" not in ordered
     assert "2 × ORANGE CHICKEN".encode() in ordered
     assert b"Start order for order 101" in ordered
+    assert b'href="/kitchen/restock"' in ordered
+    assert b'aria-current="page">Active</a>' in ordered
+    assert b'href="/kitchen">Refresh</a>' in ordered
 
     assert client.post("/kitchen/orders/101/start").status_code == 403
     assert b"no longer on today" in form(client, "/kitchen/orders/102/start").data
@@ -497,5 +527,8 @@ def test_kitchen_board_shows_only_today_and_advances_orders(database):
     completed = client.get("/kitchen?view=completed").data
     assert b"Order #101" in completed and b"Order #103" not in completed
     assert b"Order #102" not in completed
+    assert b'href="/kitchen/restock"' in completed
+    assert b'aria-current="page">Completed</a>' in completed
+    assert b'href="/kitchen?view=completed">Refresh</a>' in completed
     form(client, "/kitchen/logout")
     assert client.get("/kitchen").location == "/kitchen/login"

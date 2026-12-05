@@ -20,6 +20,7 @@ from flask import (
     url_for,
 )
 
+from ..staff.db import restock_report
 from . import db
 
 bp = Blueprint("kitchen", __name__, url_prefix="/kitchen/api")
@@ -30,14 +31,19 @@ BOARD_ACTIONS = {"start": ("pending", "working"), "complete": ("working", "finis
 @pages.errorhandler(psycopg.Error)
 @pages.errorhandler(RuntimeError)
 def board_database_error(error):
-    """Render an accessible error page when the board cannot reach the database."""
+    """Render an accessible error page when a kitchen page cannot load."""
     current_app.logger.error(
         "Kitchen database operation failed: %s", type(error).__name__
     )
+    is_restock = request.endpoint == "kitchen_pages.restock"
     return render_template(
         "staff/error.html",
-        title="Kitchen board unavailable",
-        message="The kitchen queue is unavailable. Please try again shortly.",
+        title="Restock report unavailable" if is_restock else "Kitchen board unavailable",
+        message=(
+            "The restock report is unavailable. Please try again shortly."
+            if is_restock
+            else "The kitchen queue is unavailable. Please try again shortly."
+        ),
     ), 503
 
 
@@ -82,6 +88,14 @@ def board():
     return render_template(
         "kitchen/board.html", orders=orders, columns=columns, completed=completed
     )
+
+
+@pages.get("/kitchen/restock")
+def restock():
+    """Display active inventory at or below its minimum threshold."""
+    if not session.get("kitchen"):
+        return redirect(url_for(".board_login"))
+    return render_template("kitchen/restock.html", rows=restock_report())
 
 
 @pages.post("/kitchen/orders/<int:order_id>/<action>")
