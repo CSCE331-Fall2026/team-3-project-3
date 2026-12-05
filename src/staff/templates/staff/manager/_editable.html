@@ -11,7 +11,7 @@
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <div class="table-wrap">
       <table class="table">
-        <thead><tr>{% for c in columns %}<th class="{{ c[1] }}">{{ c[0] }}</th>{% endfor %}</tr></thead>
+        <thead><tr>{% for c in columns %}<th class="{{ c[1] }}" scope="col">{{ c[0] }}</th>{% endfor %}</tr></thead>
         <tbody>
           {{ caller() }}
         </tbody>
@@ -27,10 +27,12 @@
   </form>
 {% endmacro %}
 {# Render a numeric editor and its original value for change detection. #}
-{% macro value_cell(item_id, value, prefix='') %}
+{% macro value_cell(item_id, value, label, prefix='') %}
   <td class="num">
     <span class="prefix">{{ prefix }}</span>
-    <input class="cell-input"
+    <label class="sr-only" for="value-{{ item_id }}">{{ label }}</label>
+    <input id="value-{{ item_id }}"
+           class="cell-input"
            type="number"
            name="value_{{ item_id }}"
            value="{{ '%.2f'|format(value) }}"

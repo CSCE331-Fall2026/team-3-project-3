@@ -95,11 +95,16 @@
       </section>
       <section class="quad" aria-labelledby="restock-title">
         <h2 id="restock-title">Restock Report</h2>
-        <div class="controls">
-          <a class="btn btn-secondary" href="{{ request.full_path }}">Run</a>
+        <form class="controls" method="get">
+          {% for key, value in request.args.items() %}
+            <input type="hidden" name="{{ key }}" value="{{ value }}">
+          {% endfor %}
+          <button class="btn btn-secondary"
+                  type="submit"
+                  aria-label="Run restock report">Run</button>
           <span class="status-line"
                 role="status">{{ restock.error or (restock.rows|length ~ ' items need restocking') }}</span>
-        </div>
+        </form>
         <div class="table-wrap">
           <table class="table">
             <thead>
@@ -116,11 +121,16 @@
       </section>
       <section class="quad" aria-labelledby="x-title">
         <h2 id="x-title">X-Report (Today)</h2>
-        <div class="controls">
-          <a class="btn btn-secondary" href="{{ request.full_path }}">Run</a>
+        <form class="controls" method="get">
+          {% for key, value in request.args.items() %}
+            <input type="hidden" name="{{ key }}" value="{{ value }}">
+          {% endfor %}
+          <button class="btn btn-secondary"
+                  type="submit"
+                  aria-label="Run X-report">Run</button>
           <span class="status-line"
                 role="status">{{ xreport.error or ("Today's Sales: " ~ (xreport.total | money)) }}</span>
-        </div>
+        </form>
         {{ xreport.chart or '' }}
       </section>
       <section class="quad notes" aria-labelledby="notes-title">

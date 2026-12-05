@@ -135,6 +135,32 @@ def test_manager_pages_require_pin(client):
     assert client.get("/manager/inventory").status_code == 302
 
 
+def test_manager_pages_have_accessible_titles_and_edit_controls(client):
+    """Verify manager page headings, editable labels, and report buttons are accessible."""
+    manager(client)
+
+    inventory = client.get("/manager/inventory").get_data(as_text=True)
+    assert '<h1 class="page-title">Inventory</h1>' in inventory
+    assert (
+        '<label class="sr-only" for="value-1">Amount for Plate Containers</label>'
+        in inventory
+    )
+    assert ">Changes</th>" in inventory and ">Actions</th>" in inventory
+
+    menu = client.get("/manager/menu").get_data(as_text=True)
+    assert '<h1 class="page-title">Menu Items</h1>' in menu
+    assert '<label class="sr-only" for="value-1">Price for PLATE</label>' in menu
+    assert ">Changes</th>" in menu and ">Edit</th>" in menu and ">Actions</th>" in menu
+
+    orders = client.get("/manager/orders").get_data(as_text=True)
+    assert '<h1 class="page-title">Order History</h1>' in orders
+    assert '<h2 id="order-title">Order items</h2>' in orders
+
+    reports = client.get("/manager/reports").get_data(as_text=True)
+    assert 'aria-label="Run restock report"' in reports
+    assert 'aria-label="Run X-report"' in reports
+
+
 def test_staff_posts_require_csrf(client):
     """Verify that staff posts require csrf."""
     response = client.post(

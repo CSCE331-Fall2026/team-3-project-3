@@ -5,7 +5,7 @@
 {% block content %}
   <div class="page">
     <div class="page-top">
-      <h2>Inventory</h2>
+      <h1 class="page-title">Inventory</h1>
       <div class="actions">
         <a class="btn btn-secondary"
            href="{{ url_for('staff.inventory_reactivate') }}">Reactivate Item</a>
@@ -13,11 +13,11 @@
       </div>
     </div>
     {% call editable_table(url_for('staff.inventory_page'),
-      [('Item',''),('Amount','num'),('Unit',''),('Status',''),('',''),('','')], items, 'items', '') %}
+      [('Item',''),('Amount','num'),('Unit',''),('Status',''),('Changes',''),('Actions','')], items, 'items', '') %}
       {% for it in items %}
         <tr data-row>
           <td>{{ it.name }}</td>
-          {{ value_cell(it.id, it.quantity) }}
+          {{ value_cell(it.id, it.quantity, 'Amount for ' ~ it.name) }}
           <td>{{ it.unit }}</td>
           <td><span class="status {{ 'low' if it.low else 'ok' }}">● {{ 'LOW' if it.low else 'OK' }}</span></td>
           <td class="unsaved-cell"></td>
