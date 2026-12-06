@@ -265,6 +265,86 @@ def test_edit_meal_prices_extras_and_keeps_one_side_and_entree(client):
     )
 
 
+def test_cashier_redeems_meal_by_email_and_charges_for_extras(client):
+    """Cover email lookup, discounted checkout, and point deduction."""
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO customer (customer_id, phone, full_name, email, points) "
+            "VALUES (1, '', 'Test Customer', 'Guest@example.com', 3000)"
+        )
+    form(client, "/cashier/add", {"menu_item_id": 1, "selection": ["2", "3", "3"]})
+    form(client, "/cashier/edit/1", {"comp": ["2", "3", "3", "3"], "op": "save"})
+    form(client, "/cashier/reward/customer", {"email": " guest@EXAMPLE.COM "})
+    data = {"line": 1}
+    page = form(client, "/cashier/reward", data)
+    assert "Points reward" in page.get_data(as_text=True)
+    assert "Charge $7.04?" in page.get_data(as_text=True)
+    assert one("SELECT points FROM customer") == [{"points": 3000}]
+    assert "Points reward" not in form(
+        client, "/cashier/reward", {"action": "clear"}
+    ).get_data(as_text=True)
+    form(client, "/cashier/reward", data)
+
+    # Another order can spend the points after the cashier previews the discount.
+    with db.connect() as conn:
+        conn.execute("UPDATE customer SET points = 100")
+    failed = form(client, "/cashier/checkout")
+    assert flashes(failed) == [
+        "Order failed: The account no longer has enough points for this meal."
+    ]
+    assert one("SELECT OrderID FROM Orders") == []
+    inventory = "SELECT Quantity FROM Inventory WHERE InventoryID = 3"
+    assert one(inventory) == [{"quantity": 10}]
+    assert "Reward applied" in failed.get_data(as_text=True)
+
+    with db.connect() as conn:
+        conn.execute("UPDATE customer SET points = 3000")
+        conn.execute("ALTER TABLE Orders ADD CHECK (Total >= 10)")
+    assert any(
+        message.startswith("Order failed:")
+        for message in flashes(form(client, "/cashier/checkout"))
+    )
+    assert one("SELECT points FROM customer") == [{"points": 3000}]
+    assert one(inventory) == [{"quantity": 10}]
+    with db.connect() as conn:
+        conn.execute("ALTER TABLE Orders DROP CONSTRAINT orders_total_check")
+
+    done = form(client, "/cashier/checkout")
+    assert "Redeemed 2,500 points." in flashes(done)
+    assert (
+        "Order #1 submitted. Total: $7.04. Thank you, have a nice day!" in flashes(done)
+    )
+    assert "Earned 65 points." in flashes(done)
+    assert one("SELECT points, lifetime_spend FROM customer") == [
+        {"points": 565, "lifetime_spend": db.money("6.50")}
+    ]
+    assert one(inventory) == [{"quantity": 7}]
+    assert "No items yet" in done.get_data(as_text=True)
+
+
+def test_cashier_attaches_account_and_awards_points_on_drink_purchase(client):
+    """An account with zero points can earn on a ticket without an eligible meal."""
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO customer (customer_id, phone, full_name, email, points) "
+            "VALUES (1, '', 'Test Customer', 'guest@example.com', 0)"
+        )
+    form(client, "/cashier/add", {"menu_item_id": 4, "category": "Drinks"})
+    assert "Customer email" in client.get("/cashier").get_data(as_text=True)
+    attached = form(client, "/cashier/reward/customer", {"email": "guest@example.com"})
+    assert "Rewards account attached" in attached.get_data(as_text=True)
+    assert one("SELECT points FROM customer") == [{"points": 0}]
+    done = form(client, "/cashier/checkout")
+    assert "Earned 21 points." in flashes(done)
+    assert one("SELECT points, lifetime_spend FROM customer") == [
+        {"points": 21, "lifetime_spend": db.money("2.10")}
+    ]
+    next_ticket = form(client, "/cashier/add", {"menu_item_id": 4})
+    assert "Customer email" in next_ticket.get_data(as_text=True)
+    assert "Earned 21 points." not in flashes(form(client, "/cashier/checkout"))
+    assert one("SELECT points FROM customer") == [{"points": 21}]
+
+
 def test_customer_and_cashier_orders_share_order_ids_and_history(client):
     """Verify that customer and cashier orders share order ids and history."""
     quote = client.post(

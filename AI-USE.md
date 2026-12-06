@@ -144,3 +144,13 @@ At the user's follow-up request, Codex updated the kitchen navigation to show Ac
 ## Cashier mode selection (Codex)
 
 At the user's request, OpenAI Codex updated the cashier's Switch Mode button to open the shared mode menu for Cashier, Manager, Kitchen, and Customer ordering. Codex moved the active-order confirmation to the Manager option, so cashiers can open the menu and return to their order. Codex verified the rendered links, confirmation, and cart retention with Flask's test client using mocked database calls.
+
+## Cashier rewards redemption by email (Codex)
+
+At the user's request, OpenAI Codex added email lookup and points redemption to the cashier ticket. Codex reused the existing customer account emails, meal reward costs, and guarded point deduction. The cashier can apply points to one eligible meal per ticket and preview the discounted total before checkout. Extra portions are charged separately. Points are deducted in the same transaction that records the order and updates inventory.
+
+Codex consulted the Neon and Neon Postgres skills and verified the flow against disposable local PostgreSQL. All 56 integration tests passed, including case-insensitive email lookup, removal of an applied reward, a balance change before checkout, and rollback after an order write fails.
+
+After the cashier reported a missing email column, Codex verified the schema on the configured Neon database and applied the existing customer email migration. All 11 customer rows were present afterward, with no emails populated yet. Existing Google-linked customers populate their email through the existing sign-in flow.
+
+At the user's follow-up request, Codex added optional rewards account lookup on any cashier purchase. Checkout now awards points at the account's existing tier on the paid pre-tax subtotal, including on orders without a redemption. The point award, order, and inventory changes commit together. All 57 integration tests passed against disposable local PostgreSQL, including a drink-only purchase for an account with zero points and a subsequent checkout without an attached account.

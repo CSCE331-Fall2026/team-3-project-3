@@ -468,6 +468,19 @@ h3 {
   min-height: 0;
 }
 
+.ticket-reward {
+  display: grid;
+  gap: 8px;
+}
+
+.ticket-reward input,
+.ticket-reward select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  font: inherit;
+}
+
 .lines {
   list-style: none;
   margin: 0;

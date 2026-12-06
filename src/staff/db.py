@@ -12,6 +12,7 @@ import psycopg
 from flask import current_app, g
 
 from ..customer import db as customer_db
+from ..customer import rewards
 
 THRESHOLD_COL = "Minimum_Threshold"
 
@@ -755,18 +756,65 @@ def validate_cart(lines, conn=None):
     return required
 
 
-def checkout(lines, total):
+def reward_terms(line):
+    """Return the point cost and base-price discount for one eligible ticket line."""
+    item = active_menu_item(line["menu_item_id"])
+    points = rewards.redemption_cost(item["name"])
+    if not points or line["qty"] != 1 or not line["selections"]:
+        raise DBError("Choose one bowl, plate, or bigger plate to redeem.")
+    kinds = {}
+    prices = {}
+    for category in ("Sides", "Entrees"):
+        for option in meal_options(category):
+            kinds[option["id"]] = category
+            prices[option["id"]] = option["price"]
+    if any(component not in kinds for component in line["selections"]):
+        raise DBError("A meal selection is no longer available.")
+    price = meal_price(
+        item["price"], item["entree_count"], line["selections"], kinds, prices
+    )
+    if round(line["price"], 2) != round(price, 2):
+        raise DBError("The meal price changed. Remove the meal and add it again.")
+    return {"points": points, "discount": item["price"]}
+
+
+def reward_customer(email):
+    """Resolve a unique email to a rewards account ID."""
+    customers = query(
+        "SELECT customer_id FROM customer WHERE lower(trim(email)) = lower(%s) LIMIT 2",
+        (email,),
+    )
+    if len(customers) != 1:
+        raise DBError("That email does not identify a single rewards account.")
+    return customers[0]["customer_id"]
+
+
+def check_reward_balance(customer_id, points):
+    """Check that the attached account can cover the selected reward."""
+    balance = rewards.balance(get_conn(), customer_id)
+    if balance is None:
+        raise DBError("The attached rewards account no longer exists.")
+    if balance < points:
+        raise DBError(
+            f"This meal requires {points:,} points. The account has {balance:,}."
+        )
+
+
+def checkout(lines, total, redemption=None, *, customer_id=None, subtotal=0):
     """Writes the order in one transaction: Orders, OrderItem, OrderItemSelection, and
     inventory decrements. Lock order matches the Java cashier and the customer app so
-    their MAX+1 IDs cannot collide. Returns the new OrderID.
+    their MAX+1 IDs cannot collide.
 
     Args:
         lines (list[dict]): Cart lines with ``menu_item_id``, ``selections``, and
             ``qty``.
         total (float): Final order total including tax, as computed by the caller.
+        redemption (dict | None): Selected line, account, point cost, and discount.
+        customer_id (int | None): Attached rewards account.
+        subtotal (float): Paid pre-tax subtotal used to calculate points earned.
 
     Returns:
-        int: The newly assigned ``OrderID``.
+        tuple: The newly assigned ``OrderID`` and the points earned.
 
     Raises:
         DBError: If cart validation fails or inventory changed concurrently, rolling
@@ -781,6 +829,18 @@ def checkout(lines, total):
         conn.execute("LOCK TABLE Inventory IN SHARE ROW EXCLUSIVE MODE")
         conn.execute("LOCK TABLE Orders, OrderItem IN EXCLUSIVE MODE")
         required = validate_cart(lines, conn)
+
+        if redemption:
+            line = next(
+                (line for line in lines if line["key"] == redemption["key"]), None
+            )
+            if line is None:
+                raise DBError("The reward meal was removed. Apply the reward again.")
+            terms = reward_terms(line)
+            if any(redemption[name] != value for name, value in terms.items()):
+                raise DBError("The reward changed. Apply it again before checkout.")
+            if rewards.spend(conn, redemption["customer_id"], terms["points"]) is None:
+                raise DBError("The account no longer has enough points for this meal.")
 
         ids = conn.execute(
             "SELECT (SELECT COALESCE(MAX(OrderID), 0) + 1 FROM Orders) AS oid, "
@@ -819,7 +879,14 @@ def checkout(lines, total):
             )
             if cur.rowcount != 1:
                 raise DBError("Inventory changed; this order cannot be completed.")
-    return order_id
+        points_earned = 0
+        if customer_id is not None:
+            try:
+                result = rewards.award(conn, customer_id, customer_db.money(subtotal))
+            except RuntimeError as exc:
+                raise DBError(str(exc)) from exc
+            points_earned = result["points_earned"]
+    return order_id, points_earned
 
 
 # ---------------------------------------------------------------------------

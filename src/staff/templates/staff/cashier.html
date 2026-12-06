@@ -127,6 +127,9 @@
             <span class="desc">{{ l.description }}</span>
             <span class="amt">{{ (l.price * l.qty) | money }}</span>
             <div class="line-actions">
+              {% if redemption and redemption.key == l.key %}
+                <span class="muted">Reward applied</span>
+              {% endif %}
               <form method="post"
                     action="{{ url_for('staff.cashier_duplicate', key=l.key) }}">
                 <input type="hidden" name="csrf" value="{{ csrf_token() }}">
@@ -151,7 +154,46 @@
           <li class="muted empty">No items yet</li>
         {% endfor %}
       </ul>
+      {% if lines %}
+        <form class="ticket-reward" method="post" action="{{ url_for('staff.cashier_reward_customer') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="category" value="{{ category }}">
+          {% if reward_customer is not none %}
+            <div>Rewards account attached</div>
+            <div><button class="link-btn" name="action" value="clear">Remove account</button></div>
+          {% else %}
+            <label class="meal-slot">Customer email
+              <input type="email" name="email" maxlength="254" required>
+            </label>
+            <button class="btn">Add rewards account</button>
+          {% endif %}
+        </form>
+      {% endif %}
+      {% if redemption %}
+        <form method="post" action="{{ url_for('staff.cashier_reward') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="category" value="{{ category }}">
+          <button class="link-btn" name="action" value="clear">Remove reward</button>
+        </form>
+      {% elif reward_customer is not none and lines | selectattr('reward_cost') | list %}
+        <form class="ticket-reward" method="post" action="{{ url_for('staff.cashier_reward') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="category" value="{{ category }}">
+          <label class="meal-slot">Meal to redeem
+            <select name="line" required>
+              {% for l in lines if l.reward_cost %}
+                <option value="{{ l.key }}">{{ l.description }} ({{ "{:,}".format(l.reward_cost) }} points)</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button class="btn">Apply points</button>
+        </form>
+      {% endif %}
       <dl class="sums">
+        {% if redemption %}
+          <dt>Points reward</dt>
+          <dd>{{ -redemption.discount | money }}</dd>
+        {% endif %}
         <dt>Subtotal</dt>
         <dd>
           {{ totals.subtotal | money }}

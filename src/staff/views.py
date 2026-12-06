@@ -28,6 +28,7 @@ from flask import (
 from markupsafe import Markup
 
 from ..customer import db as customer_db
+from ..customer import rewards
 from . import db
 from .db import DBError, DBUnavailable
 
@@ -157,6 +158,8 @@ def manager_login():
         ):
             session["manager"] = True
             session.pop("staff_cart", None)  # switching mode discards the current order
+            session.pop("staff_redemption", None)
+            session.pop("staff_reward_customer", None)
             return redirect(url_for(".inventory_page"))
         flash("Incorrect PIN.", "error")
     return render_template("staff/pin.html")
@@ -270,17 +273,18 @@ def new_key():
     return session["staff_next_line"]
 
 
-def cart_totals(lines):
+def cart_totals(lines, discount=0):
     """Calculate subtotal, tax, and total for staff ticket lines.
 
     Args:
         lines (list[dict]): Cart lines with ``price`` and ``qty``.
+        discount (float): Base meal price covered by points.
 
     Returns:
         dict: ``subtotal``, ``tax`` (at the shared customer ``TAX_RATE``), and
             ``total``.
     """
-    sub = sum(line["price"] * line["qty"] for line in lines)
+    sub = sum(line["price"] * line["qty"] for line in lines) - discount
     tax = sub * float(customer_db.TAX_RATE)
     return {"subtotal": sub, "tax": tax, "total": sub + tax}
 
@@ -313,6 +317,9 @@ def describe(lines):
     return [
         dict(
             line,
+            reward_cost=rewards.redemption_cost(names.get(line["menu_item_id"], ""))
+            if line["selections"] and line["qty"] == 1
+            else None,
             description=" / ".join(
                 names.get(i, f"#{i}")
                 for i in [line["menu_item_id"], *line["selections"]]
@@ -351,6 +358,7 @@ def render_cashier(category, **extra):
         str: Rendered ``staff/cashier.html``.
     """
     lines = cart()
+    redemption = session.get("staff_redemption")
     try:
         described = describe(lines)
     except psycopg.Error as exc:
@@ -363,7 +371,9 @@ def render_cashier(category, **extra):
         categories=CATEGORIES,
         category=category,
         lines=described,
-        totals=cart_totals(lines),
+        totals=cart_totals(lines, redemption["discount"] if redemption else 0),
+        redemption=redemption,
+        reward_customer=reward_customer_id(),
         **extra,
     )
 
@@ -516,10 +526,14 @@ def cashier_remove(key):
     """
     line = find_line(key)
     if line:
+        if session.get("staff_redemption", {}).get("key") == key:
+            session.pop("staff_redemption")
         if line["qty"] > 1:
             line["qty"] -= 1
         else:
             cart().remove(line)
+        if not cart():
+            session.pop("staff_reward_customer", None)
         session.modified = True
     return back_to_cashier()
 
@@ -647,6 +661,9 @@ def cashier_edit(key):
                 edited = dict(line, selections=components, price=editor["price"])
                 db.validate_cart([edited if l["key"] == key else l for l in cart()])
                 line.update(selections=components, price=editor["price"])
+                if session.get("staff_redemption", {}).get("key") == key:
+                    session.pop("staff_redemption")
+                    flash("Meal updated. Apply the reward again to redeem it.", "success")
                 session.modified = True
                 return back_to_cashier(category)
             editor = meal_editor(line, components)
@@ -663,6 +680,59 @@ def cashier_edit(key):
             flash("Cannot edit meal: " + db.error_message(exc2), "error")
             return back_to_cashier(category)
     return render_cashier(category, editor=editor, edit_error=error)
+
+
+def reward_customer_id():
+    """Return the attached account, including tickets with an older redemption."""
+    return session.get(
+        "staff_reward_customer", session.get("staff_redemption", {}).get("customer_id")
+    )
+
+
+@bp.post("/cashier/reward/customer")
+def cashier_reward_customer():
+    """Attach an account for earning points or remove it and its redemption."""
+    if request.form.get("action") == "clear":
+        session.pop("staff_reward_customer", None)
+        session.pop("staff_redemption", None)
+        return back_to_cashier()
+    email = request.form.get("email", "").strip()
+    if not cart() or not email:
+        flash("Add an item and enter the customer email.", "error")
+        return back_to_cashier()
+    try:
+        customer_id = db.reward_customer(email)
+    except DB_ERRORS as exc:
+        flash("Cannot attach rewards account: " + db.error_message(exc), "error")
+    else:
+        session["staff_reward_customer"] = customer_id
+        session.pop("staff_redemption", None)
+    return back_to_cashier()
+
+
+@bp.post("/cashier/reward")
+def cashier_reward():
+    """Apply or clear a meal redemption before the cashier confirms checkout."""
+    if request.form.get("action") == "clear":
+        customer_id = reward_customer_id()
+        if customer_id is not None:
+            session["staff_reward_customer"] = customer_id
+        session.pop("staff_redemption", None)
+        return back_to_cashier()
+    customer_id = reward_customer_id()
+    key = request.form.get("line", type=int)
+    line = find_line(key)
+    if customer_id is None or not line:
+        flash("Attach a rewards account and choose a meal.", "error")
+        return back_to_cashier()
+    try:
+        terms = db.reward_terms(line)
+        db.check_reward_balance(customer_id, terms["points"])
+    except DB_ERRORS as exc:
+        flash("Cannot apply reward: " + db.error_message(exc), "error")
+    else:
+        session["staff_redemption"] = dict(terms, key=key, customer_id=customer_id)
+    return back_to_cashier()
 
 
 @bp.route("/cashier/checkout", methods=["POST"])
@@ -683,17 +753,32 @@ def cashier_checkout():
     if not lines:
         flash("The order is empty.", "error")
         return back_to_cashier()
-    total = round(cart_totals(lines)["total"], 2)
+    redemption = session.get("staff_redemption")
+    discount = redemption["discount"] if redemption else 0
+    totals = cart_totals(lines, discount)
+    total = round(totals["total"], 2)
     try:
-        order_id = db.checkout(lines, total)
+        order_id, points_earned = db.checkout(
+            lines,
+            total,
+            redemption=redemption,
+            customer_id=reward_customer_id(),
+            subtotal=totals["subtotal"],
+        )
     except DB_ERRORS as exc:
         flash("Order failed: " + db.error_message(exc), "error")
         return back_to_cashier()
     session["staff_cart"] = []
+    session.pop("staff_redemption", None)
+    session.pop("staff_reward_customer", None)
+    if redemption:
+        flash(f"Redeemed {redemption['points']:,} points.", "success")
     flash(
         f"Order #{order_id} submitted. Total: {money(total)}. Thank you, have a nice day!",
         "success",
     )
+    if points_earned:
+        flash(f"Earned {points_earned:,} points.", "success")
     return back_to_cashier()
 
 
