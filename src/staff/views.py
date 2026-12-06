@@ -300,7 +300,9 @@ def describe(lines):
 
     Returns:
         list[dict]: Copies of the lines with an added ``description`` joining the
-            base item and component names; unknown IDs fall back to ``#<id>``.
+            base item and component names (unknown IDs fall back to ``#<id>``) and
+            a ``reward_cost`` in points for single-quantity meals eligible for
+            redemption, ``None`` otherwise.
     """
     names = db.ticket_item_names(lines)
     return [
@@ -511,7 +513,9 @@ def cashier_remove(key):
         Response: Redirect back to the cashier. Unknown keys are ignored.
 
     Side effects: decrements the line's quantity, or removes it entirely at quantity
-        one, and marks the session modified.
+        one, and marks the session modified. Removing or shrinking the redeemed line
+        drops the pending redemption, and emptying the cart detaches the rewards
+        account.
     """
     line = find_line(key)
     if line:
@@ -615,7 +619,9 @@ def cashier_edit(key):
             the cashier when the line is missing, not a meal, or saved successfully.
 
     Side effects: on ``save`` replaces the line's selections and price in the session
-        cart and marks the session modified.
+        cart and marks the session modified. If the edited line had a reward applied,
+        the redemption is dropped with a flash so the cashier re-applies it against
+        the new price.
     """
     category = request.values.get("category", "Meals")
     line = find_line(key)
@@ -672,7 +678,13 @@ def cashier_edit(key):
 
 
 def reward_customer_id():
-    """Return the attached account, including tickets with an older redemption."""
+    """Return the attached account, including tickets with an older redemption.
+
+    Returns:
+        int | None: The session's ``staff_reward_customer``, falling back to the
+        account recorded on a pending redemption; ``None`` when no account is
+        attached.
+    """
     return session.get(
         "staff_reward_customer", session.get("staff_redemption", {}).get("customer_id")
     )
@@ -680,7 +692,19 @@ def reward_customer_id():
 
 @bp.post("/cashier/reward/customer")
 def cashier_reward_customer():
-    """Attach an account for earning points or remove it and its redemption."""
+    """Attach an account for earning points or remove it and its redemption.
+
+    Form fields: ``email`` of the customer's rewards account, or ``action=clear``
+    to detach. Attaching requires a non-empty ticket so a stray submission does
+    nothing; any pending redemption is dropped because it was validated against
+    the previous account.
+
+    Returns:
+        Response: Redirect back to the cashier with a success or error flash.
+
+    Side effects: sets or clears ``staff_reward_customer`` (and
+        ``staff_redemption`` on clear or re-attach) in the session.
+    """
     if request.form.get("action") == "clear":
         session.pop("staff_reward_customer", None)
         session.pop("staff_redemption", None)
@@ -701,7 +725,19 @@ def cashier_reward_customer():
 
 @bp.post("/cashier/reward")
 def cashier_reward():
-    """Apply or clear a meal redemption before the cashier confirms checkout."""
+    """Apply or clear a meal redemption before the cashier confirms checkout.
+
+    Form fields: ``line`` (ticket line key) of the meal to redeem, or
+    ``action=clear`` to drop the pending redemption while keeping the account
+    attached. The meal's point cost and the account balance are validated at
+    apply time and again inside the checkout transaction.
+
+    Returns:
+        Response: Redirect back to the cashier with a success or error flash.
+
+    Side effects: stores the validated terms as ``staff_redemption`` in the
+        session, or removes them on clear.
+    """
     if request.form.get("action") == "clear":
         customer_id = reward_customer_id()
         if customer_id is not None:
@@ -734,9 +770,11 @@ def cashier_checkout():
     Returns:
         Response: Redirect back to the cashier with a success or error flash.
 
-    Side effects: writes the order and decrements inventory (via ``db.checkout``),
-        then empties the session cart on success; on failure the cart is kept so the
-        cashier can retry.
+    Side effects: writes the order, applies any redemption, and awards points to
+        the attached account (via ``db.checkout``), then empties the session cart
+        and detaches the rewards account on success; on failure the cart and
+        account are kept so the cashier can retry. Success flashes report points
+        redeemed and earned.
     """
     lines = cart()
     if not lines:

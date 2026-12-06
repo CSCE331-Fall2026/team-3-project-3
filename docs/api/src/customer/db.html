@@ -76,6 +76,9 @@
                     <a class="function" href="#checkout">checkout</a>
             </li>
             <li>
+                    <a class="function" href="#save_order_receipt">save_order_receipt</a>
+            </li>
+            <li>
                     <a class="function" href="#google_customer">google_customer</a>
             </li>
             <li>
@@ -548,120 +551,147 @@ shares tables and locking conventions with the Java cashier application.</p>
 </span><span id="L-435"><a href="#L-435"><span class="linenos">435</span></a>            <span class="k">if</span> <span class="n">receipt</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"points_redeemed"</span><span class="p">):</span>
 </span><span id="L-436"><a href="#L-436"><span class="linenos">436</span></a>                <span class="n">receipt</span><span class="p">[</span><span class="s2">"rewards"</span><span class="p">][</span><span class="s2">"points_redeemed"</span><span class="p">]</span> <span class="o">=</span> <span class="n">receipt</span><span class="p">[</span><span class="s2">"points_redeemed"</span><span class="p">]</span>
 </span><span id="L-437"><a href="#L-437"><span class="linenos">437</span></a>            <span class="n">points_earned</span> <span class="o">=</span> <span class="n">receipt</span><span class="p">[</span><span class="s2">"rewards"</span><span class="p">][</span><span class="s2">"points_earned"</span><span class="p">]</span>
-</span><span id="L-438"><a href="#L-438"><span class="linenos">438</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="L-439"><a href="#L-439"><span class="linenos">439</span></a><span class="w">            </span><span class="sd">"""INSERT INTO customer_web_order</span>
-</span><span id="L-440"><a href="#L-440"><span class="linenos">440</span></a><span class="sd">            (order_id, customer_id, checkout_key, browser_key, receipt, points_earned)</span>
-</span><span id="L-441"><a href="#L-441"><span class="linenos">441</span></a><span class="sd">            VALUES (%s,%s,%s,%s,%s,%s)"""</span><span class="p">,</span>
-</span><span id="L-442"><a href="#L-442"><span class="linenos">442</span></a>            <span class="p">(</span>
-</span><span id="L-443"><a href="#L-443"><span class="linenos">443</span></a>                <span class="n">order_id</span><span class="p">,</span>
-</span><span id="L-444"><a href="#L-444"><span class="linenos">444</span></a>                <span class="n">customer_id</span><span class="p">,</span>
-</span><span id="L-445"><a href="#L-445"><span class="linenos">445</span></a>                <span class="n">checkout_key</span><span class="p">,</span>
-</span><span id="L-446"><a href="#L-446"><span class="linenos">446</span></a>                <span class="n">browser_key</span><span class="p">,</span>
-</span><span id="L-447"><a href="#L-447"><span class="linenos">447</span></a>                <span class="n">Jsonb</span><span class="p">(</span><span class="n">receipt</span><span class="p">),</span>
-</span><span id="L-448"><a href="#L-448"><span class="linenos">448</span></a>                <span class="n">points_earned</span><span class="p">,</span>
-</span><span id="L-449"><a href="#L-449"><span class="linenos">449</span></a>            <span class="p">),</span>
-</span><span id="L-450"><a href="#L-450"><span class="linenos">450</span></a>        <span class="p">)</span>
-</span><span id="L-451"><a href="#L-451"><span class="linenos">451</span></a>        <span class="k">return</span> <span class="n">receipt</span>
-</span><span id="L-452"><a href="#L-452"><span class="linenos">452</span></a>
-</span><span id="L-453"><a href="#L-453"><span class="linenos">453</span></a>
-</span><span id="L-454"><a href="#L-454"><span class="linenos">454</span></a><span class="k">def</span><span class="w"> </span><span class="nf">google_customer</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-</span><span id="L-455"><a href="#L-455"><span class="linenos">455</span></a><span class="w">    </span><span class="sd">"""Find or create a customer associated with a verified Google subject.</span>
-</span><span id="L-456"><a href="#L-456"><span class="linenos">456</span></a>
-</span><span id="L-457"><a href="#L-457"><span class="linenos">457</span></a><span class="sd">    Creates the customer row and identity link on first sign-in and refreshes</span>
-</span><span id="L-458"><a href="#L-458"><span class="linenos">458</span></a><span class="sd">    the stored email on later sign-ins. Runs under an exclusive table lock so</span>
-</span><span id="L-459"><a href="#L-459"><span class="linenos">459</span></a><span class="sd">    concurrent first sign-ins cannot create duplicate accounts.</span>
+</span><span id="L-438"><a href="#L-438"><span class="linenos">438</span></a>        <span class="n">save_order_receipt</span><span class="p">(</span>
+</span><span id="L-439"><a href="#L-439"><span class="linenos">439</span></a>            <span class="n">conn</span><span class="p">,</span> <span class="n">customer_id</span><span class="p">,</span> <span class="n">checkout_key</span><span class="p">,</span> <span class="n">browser_key</span><span class="p">,</span> <span class="n">receipt</span><span class="p">,</span> <span class="n">points_earned</span>
+</span><span id="L-440"><a href="#L-440"><span class="linenos">440</span></a>        <span class="p">)</span>
+</span><span id="L-441"><a href="#L-441"><span class="linenos">441</span></a>        <span class="k">return</span> <span class="n">receipt</span>
+</span><span id="L-442"><a href="#L-442"><span class="linenos">442</span></a>
+</span><span id="L-443"><a href="#L-443"><span class="linenos">443</span></a>
+</span><span id="L-444"><a href="#L-444"><span class="linenos">444</span></a><span class="k">def</span><span class="w"> </span><span class="nf">save_order_receipt</span><span class="p">(</span>
+</span><span id="L-445"><a href="#L-445"><span class="linenos">445</span></a>    <span class="n">conn</span><span class="p">,</span> <span class="n">customer_id</span><span class="p">,</span> <span class="n">checkout_key</span><span class="p">,</span> <span class="n">browser_key</span><span class="p">,</span> <span class="n">receipt</span><span class="p">,</span> <span class="n">points_earned</span>
+</span><span id="L-446"><a href="#L-446"><span class="linenos">446</span></a><span class="p">):</span>
+</span><span id="L-447"><a href="#L-447"><span class="linenos">447</span></a><span class="w">    </span><span class="sd">"""Store a receipt and its account association inside the order transaction.</span>
+</span><span id="L-448"><a href="#L-448"><span class="linenos">448</span></a>
+</span><span id="L-449"><a href="#L-449"><span class="linenos">449</span></a><span class="sd">    Shared by the customer app and the staff cashier so that orders placed at the</span>
+</span><span id="L-450"><a href="#L-450"><span class="linenos">450</span></a><span class="sd">    register appear in the customer's Previous orders alongside web orders.</span>
+</span><span id="L-451"><a href="#L-451"><span class="linenos">451</span></a>
+</span><span id="L-452"><a href="#L-452"><span class="linenos">452</span></a><span class="sd">    Args:</span>
+</span><span id="L-453"><a href="#L-453"><span class="linenos">453</span></a><span class="sd">        conn: Open database connection inside the order's transaction.</span>
+</span><span id="L-454"><a href="#L-454"><span class="linenos">454</span></a><span class="sd">        customer_id (int): Rewards account the order belongs to.</span>
+</span><span id="L-455"><a href="#L-455"><span class="linenos">455</span></a><span class="sd">        checkout_key (str): Idempotency key identifying this checkout attempt.</span>
+</span><span id="L-456"><a href="#L-456"><span class="linenos">456</span></a><span class="sd">        browser_key (str): Browser identifier bound to the checkout session.</span>
+</span><span id="L-457"><a href="#L-457"><span class="linenos">457</span></a><span class="sd">        receipt (dict): Receipt document (lines, totals, rewards) stored as JSONB;</span>
+</span><span id="L-458"><a href="#L-458"><span class="linenos">458</span></a><span class="sd">            its ``order_id`` is used as the order reference.</span>
+</span><span id="L-459"><a href="#L-459"><span class="linenos">459</span></a><span class="sd">        points_earned (int): Loyalty points awarded for the order.</span>
 </span><span id="L-460"><a href="#L-460"><span class="linenos">460</span></a>
-</span><span id="L-461"><a href="#L-461"><span class="linenos">461</span></a><span class="sd">    Args:</span>
-</span><span id="L-462"><a href="#L-462"><span class="linenos">462</span></a><span class="sd">        subject (str): Verified Google "sub" identifier.</span>
-</span><span id="L-463"><a href="#L-463"><span class="linenos">463</span></a><span class="sd">        name (str): Display name, truncated to 150 characters for new accounts.</span>
-</span><span id="L-464"><a href="#L-464"><span class="linenos">464</span></a><span class="sd">        email (str | None): Verified email address, if Google provided one.</span>
-</span><span id="L-465"><a href="#L-465"><span class="linenos">465</span></a>
-</span><span id="L-466"><a href="#L-466"><span class="linenos">466</span></a><span class="sd">    Returns:</span>
-</span><span id="L-467"><a href="#L-467"><span class="linenos">467</span></a><span class="sd">        int: The existing or newly created customer_id.</span>
-</span><span id="L-468"><a href="#L-468"><span class="linenos">468</span></a><span class="sd">    """</span>
-</span><span id="L-469"><a href="#L-469"><span class="linenos">469</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
-</span><span id="L-470"><a href="#L-470"><span class="linenos">470</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"LOCK TABLE customer IN EXCLUSIVE MODE"</span><span class="p">)</span>
-</span><span id="L-471"><a href="#L-471"><span class="linenos">471</span></a>        <span class="n">row</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="L-472"><a href="#L-472"><span class="linenos">472</span></a>            <span class="s2">"SELECT customer_id FROM customer_google_identity WHERE google_subject=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="L-473"><a href="#L-473"><span class="linenos">473</span></a>            <span class="p">(</span><span class="n">subject</span><span class="p">,),</span>
-</span><span id="L-474"><a href="#L-474"><span class="linenos">474</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
-</span><span id="L-475"><a href="#L-475"><span class="linenos">475</span></a>        <span class="k">if</span> <span class="n">row</span><span class="p">:</span>
-</span><span id="L-476"><a href="#L-476"><span class="linenos">476</span></a>            <span class="k">if</span> <span class="n">email</span><span class="p">:</span>
-</span><span id="L-477"><a href="#L-477"><span class="linenos">477</span></a>                <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="L-478"><a href="#L-478"><span class="linenos">478</span></a>                    <span class="s2">"UPDATE customer SET email=</span><span class="si">%s</span><span class="s2"> WHERE customer_id=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="L-479"><a href="#L-479"><span class="linenos">479</span></a>                    <span class="p">(</span><span class="n">email</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"customer_id"</span><span class="p">]),</span>
-</span><span id="L-480"><a href="#L-480"><span class="linenos">480</span></a>                <span class="p">)</span>
-</span><span id="L-481"><a href="#L-481"><span class="linenos">481</span></a>            <span class="k">return</span> <span class="n">row</span><span class="p">[</span><span class="s2">"customer_id"</span><span class="p">]</span>
-</span><span id="L-482"><a href="#L-482"><span class="linenos">482</span></a>        <span class="n">customer_id</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="L-483"><a href="#L-483"><span class="linenos">483</span></a>            <span class="s2">"SELECT COALESCE(MAX(customer_id),0)+1 AS id FROM customer"</span>
-</span><span id="L-484"><a href="#L-484"><span class="linenos">484</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="s2">"id"</span><span class="p">]</span>
-</span><span id="L-485"><a href="#L-485"><span class="linenos">485</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="L-486"><a href="#L-486"><span class="linenos">486</span></a><span class="w">            </span><span class="sd">"""INSERT INTO customer(customer_id,phone,points,full_name,email)</span>
-</span><span id="L-487"><a href="#L-487"><span class="linenos">487</span></a><span class="sd">            VALUES (%s,%s,0,%s,%s)"""</span><span class="p">,</span>
-</span><span id="L-488"><a href="#L-488"><span class="linenos">488</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">name</span><span class="p">[:</span><span class="mi">150</span><span class="p">],</span> <span class="n">email</span><span class="p">),</span>
-</span><span id="L-489"><a href="#L-489"><span class="linenos">489</span></a>        <span class="p">)</span>
-</span><span id="L-490"><a href="#L-490"><span class="linenos">490</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="L-491"><a href="#L-491"><span class="linenos">491</span></a>            <span class="s2">"INSERT INTO customer_google_identity(google_subject,customer_id) VALUES (</span><span class="si">%s</span><span class="s2">,</span><span class="si">%s</span><span class="s2">)"</span><span class="p">,</span>
-</span><span id="L-492"><a href="#L-492"><span class="linenos">492</span></a>            <span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">customer_id</span><span class="p">),</span>
-</span><span id="L-493"><a href="#L-493"><span class="linenos">493</span></a>        <span class="p">)</span>
-</span><span id="L-494"><a href="#L-494"><span class="linenos">494</span></a>        <span class="k">return</span> <span class="n">customer_id</span>
-</span><span id="L-495"><a href="#L-495"><span class="linenos">495</span></a>
-</span><span id="L-496"><a href="#L-496"><span class="linenos">496</span></a>
-</span><span id="L-497"><a href="#L-497"><span class="linenos">497</span></a><span class="k">def</span><span class="w"> </span><span class="nf">account</span><span class="p">(</span><span class="n">customer_id</span><span class="p">):</span>
-</span><span id="L-498"><a href="#L-498"><span class="linenos">498</span></a><span class="w">    </span><span class="sd">"""Read the public account fields and rewards tier for a customer ID.</span>
-</span><span id="L-499"><a href="#L-499"><span class="linenos">499</span></a>
-</span><span id="L-500"><a href="#L-500"><span class="linenos">500</span></a><span class="sd">    Args:</span>
-</span><span id="L-501"><a href="#L-501"><span class="linenos">501</span></a><span class="sd">        customer_id (int): Customer identifier from the session.</span>
-</span><span id="L-502"><a href="#L-502"><span class="linenos">502</span></a>
-</span><span id="L-503"><a href="#L-503"><span class="linenos">503</span></a><span class="sd">    Returns:</span>
-</span><span id="L-504"><a href="#L-504"><span class="linenos">504</span></a><span class="sd">        dict | None: full_name, points, and the rewards summary fields, or None</span>
-</span><span id="L-505"><a href="#L-505"><span class="linenos">505</span></a><span class="sd">        when the account no longer exists.</span>
-</span><span id="L-506"><a href="#L-506"><span class="linenos">506</span></a><span class="sd">    """</span>
-</span><span id="L-507"><a href="#L-507"><span class="linenos">507</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
-</span><span id="L-508"><a href="#L-508"><span class="linenos">508</span></a>        <span class="n">customer</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="L-509"><a href="#L-509"><span class="linenos">509</span></a><span class="w">            </span><span class="sd">"""SELECT full_name, points, lifetime_spend</span>
-</span><span id="L-510"><a href="#L-510"><span class="linenos">510</span></a><span class="sd">            FROM customer WHERE customer_id=%s"""</span><span class="p">,</span>
-</span><span id="L-511"><a href="#L-511"><span class="linenos">511</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,),</span>
-</span><span id="L-512"><a href="#L-512"><span class="linenos">512</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
-</span><span id="L-513"><a href="#L-513"><span class="linenos">513</span></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">customer</span><span class="p">:</span>
-</span><span id="L-514"><a href="#L-514"><span class="linenos">514</span></a>            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="L-515"><a href="#L-515"><span class="linenos">515</span></a>        <span class="n">details</span> <span class="o">=</span> <span class="n">rewards</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">customer</span><span class="p">)</span>
-</span><span id="L-516"><a href="#L-516"><span class="linenos">516</span></a>    <span class="k">return</span> <span class="p">{</span><span class="s2">"full_name"</span><span class="p">:</span> <span class="n">customer</span><span class="p">[</span><span class="s2">"full_name"</span><span class="p">],</span> <span class="s2">"points"</span><span class="p">:</span> <span class="n">customer</span><span class="p">[</span><span class="s2">"points"</span><span class="p">],</span> <span class="o">**</span><span class="n">details</span><span class="p">}</span>
-</span><span id="L-517"><a href="#L-517"><span class="linenos">517</span></a>
-</span><span id="L-518"><a href="#L-518"><span class="linenos">518</span></a>
-</span><span id="L-519"><a href="#L-519"><span class="linenos">519</span></a><span class="k">def</span><span class="w"> </span><span class="nf">recent_orders</span><span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">order_id</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-</span><span id="L-520"><a href="#L-520"><span class="linenos">520</span></a><span class="w">    </span><span class="sd">"""Return only this account's web orders within the past calendar month.</span>
-</span><span id="L-521"><a href="#L-521"><span class="linenos">521</span></a>
-</span><span id="L-522"><a href="#L-522"><span class="linenos">522</span></a><span class="sd">    Args:</span>
-</span><span id="L-523"><a href="#L-523"><span class="linenos">523</span></a><span class="sd">        customer_id (int): Customer identifier; orders belonging to other</span>
-</span><span id="L-524"><a href="#L-524"><span class="linenos">524</span></a><span class="sd">            accounts are never returned.</span>
-</span><span id="L-525"><a href="#L-525"><span class="linenos">525</span></a><span class="sd">        order_id (int | None): Restrict the result to a single order, used by</span>
-</span><span id="L-526"><a href="#L-526"><span class="linenos">526</span></a><span class="sd">            the reorder flow.</span>
-</span><span id="L-527"><a href="#L-527"><span class="linenos">527</span></a>
-</span><span id="L-528"><a href="#L-528"><span class="linenos">528</span></a><span class="sd">    Returns:</span>
-</span><span id="L-529"><a href="#L-529"><span class="linenos">529</span></a><span class="sd">        list[dict]: Newest-first entries with order_id, an ISO "placed_at"</span>
-</span><span id="L-530"><a href="#L-530"><span class="linenos">530</span></a><span class="sd">        timestamp, and the stored receipt.</span>
-</span><span id="L-531"><a href="#L-531"><span class="linenos">531</span></a><span class="sd">    """</span>
-</span><span id="L-532"><a href="#L-532"><span class="linenos">532</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
-</span><span id="L-533"><a href="#L-533"><span class="linenos">533</span></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="L-534"><a href="#L-534"><span class="linenos">534</span></a><span class="w">            </span><span class="sd">"""SELECT w.order_id, o.OrderDate AS date,</span>
-</span><span id="L-535"><a href="#L-535"><span class="linenos">535</span></a><span class="sd">                o.OrderTime AS time, w.receipt</span>
-</span><span id="L-536"><a href="#L-536"><span class="linenos">536</span></a><span class="sd">            FROM customer_web_order w JOIN Orders o ON o.OrderID=w.order_id</span>
-</span><span id="L-537"><a href="#L-537"><span class="linenos">537</span></a><span class="sd">            WHERE w.customer_id=%s</span>
-</span><span id="L-538"><a href="#L-538"><span class="linenos">538</span></a><span class="sd">              AND o.OrderDate + o.OrderTime &gt;= CURRENT_TIMESTAMP - INTERVAL '1 month'</span>
-</span><span id="L-539"><a href="#L-539"><span class="linenos">539</span></a><span class="sd">              AND o.OrderDate + o.OrderTime &lt;= CURRENT_TIMESTAMP</span>
-</span><span id="L-540"><a href="#L-540"><span class="linenos">540</span></a><span class="sd">              AND (%s::integer IS NULL OR w.order_id=%s)</span>
-</span><span id="L-541"><a href="#L-541"><span class="linenos">541</span></a><span class="sd">            ORDER BY o.OrderDate DESC, o.OrderTime DESC, w.order_id DESC"""</span><span class="p">,</span>
-</span><span id="L-542"><a href="#L-542"><span class="linenos">542</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">order_id</span><span class="p">,</span> <span class="n">order_id</span><span class="p">),</span>
-</span><span id="L-543"><a href="#L-543"><span class="linenos">543</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
-</span><span id="L-544"><a href="#L-544"><span class="linenos">544</span></a>    <span class="k">return</span> <span class="p">[</span>
-</span><span id="L-545"><a href="#L-545"><span class="linenos">545</span></a>        <span class="p">{</span>
-</span><span id="L-546"><a href="#L-546"><span class="linenos">546</span></a>            <span class="s2">"order_id"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"order_id"</span><span class="p">],</span>
-</span><span id="L-547"><a href="#L-547"><span class="linenos">547</span></a>            <span class="s2">"placed_at"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'date'</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">T</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'time'</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="L-548"><a href="#L-548"><span class="linenos">548</span></a>            <span class="s2">"receipt"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"receipt"</span><span class="p">],</span>
-</span><span id="L-549"><a href="#L-549"><span class="linenos">549</span></a>        <span class="p">}</span>
-</span><span id="L-550"><a href="#L-550"><span class="linenos">550</span></a>        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span>
-</span><span id="L-551"><a href="#L-551"><span class="linenos">551</span></a>    <span class="p">]</span>
+</span><span id="L-461"><a href="#L-461"><span class="linenos">461</span></a><span class="sd">    Side effects: inserts one row into ``customer_web_order``.</span>
+</span><span id="L-462"><a href="#L-462"><span class="linenos">462</span></a><span class="sd">    """</span>
+</span><span id="L-463"><a href="#L-463"><span class="linenos">463</span></a>    <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="L-464"><a href="#L-464"><span class="linenos">464</span></a><span class="w">        </span><span class="sd">"""INSERT INTO customer_web_order</span>
+</span><span id="L-465"><a href="#L-465"><span class="linenos">465</span></a><span class="sd">        (order_id, customer_id, checkout_key, browser_key, receipt, points_earned)</span>
+</span><span id="L-466"><a href="#L-466"><span class="linenos">466</span></a><span class="sd">        VALUES (%s,%s,%s,%s,%s,%s)"""</span><span class="p">,</span>
+</span><span id="L-467"><a href="#L-467"><span class="linenos">467</span></a>        <span class="p">(</span>
+</span><span id="L-468"><a href="#L-468"><span class="linenos">468</span></a>            <span class="n">receipt</span><span class="p">[</span><span class="s2">"order_id"</span><span class="p">],</span>
+</span><span id="L-469"><a href="#L-469"><span class="linenos">469</span></a>            <span class="n">customer_id</span><span class="p">,</span>
+</span><span id="L-470"><a href="#L-470"><span class="linenos">470</span></a>            <span class="n">checkout_key</span><span class="p">,</span>
+</span><span id="L-471"><a href="#L-471"><span class="linenos">471</span></a>            <span class="n">browser_key</span><span class="p">,</span>
+</span><span id="L-472"><a href="#L-472"><span class="linenos">472</span></a>            <span class="n">Jsonb</span><span class="p">(</span><span class="n">receipt</span><span class="p">),</span>
+</span><span id="L-473"><a href="#L-473"><span class="linenos">473</span></a>            <span class="n">points_earned</span><span class="p">,</span>
+</span><span id="L-474"><a href="#L-474"><span class="linenos">474</span></a>        <span class="p">),</span>
+</span><span id="L-475"><a href="#L-475"><span class="linenos">475</span></a>    <span class="p">)</span>
+</span><span id="L-476"><a href="#L-476"><span class="linenos">476</span></a>
+</span><span id="L-477"><a href="#L-477"><span class="linenos">477</span></a>
+</span><span id="L-478"><a href="#L-478"><span class="linenos">478</span></a><span class="k">def</span><span class="w"> </span><span class="nf">google_customer</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+</span><span id="L-479"><a href="#L-479"><span class="linenos">479</span></a><span class="w">    </span><span class="sd">"""Find or create a customer associated with a verified Google subject.</span>
+</span><span id="L-480"><a href="#L-480"><span class="linenos">480</span></a>
+</span><span id="L-481"><a href="#L-481"><span class="linenos">481</span></a><span class="sd">    Creates the customer row and identity link on first sign-in and refreshes</span>
+</span><span id="L-482"><a href="#L-482"><span class="linenos">482</span></a><span class="sd">    the stored email on later sign-ins. Runs under an exclusive table lock so</span>
+</span><span id="L-483"><a href="#L-483"><span class="linenos">483</span></a><span class="sd">    concurrent first sign-ins cannot create duplicate accounts.</span>
+</span><span id="L-484"><a href="#L-484"><span class="linenos">484</span></a>
+</span><span id="L-485"><a href="#L-485"><span class="linenos">485</span></a><span class="sd">    Args:</span>
+</span><span id="L-486"><a href="#L-486"><span class="linenos">486</span></a><span class="sd">        subject (str): Verified Google "sub" identifier.</span>
+</span><span id="L-487"><a href="#L-487"><span class="linenos">487</span></a><span class="sd">        name (str): Display name, truncated to 150 characters for new accounts.</span>
+</span><span id="L-488"><a href="#L-488"><span class="linenos">488</span></a><span class="sd">        email (str | None): Verified email address, if Google provided one.</span>
+</span><span id="L-489"><a href="#L-489"><span class="linenos">489</span></a>
+</span><span id="L-490"><a href="#L-490"><span class="linenos">490</span></a><span class="sd">    Returns:</span>
+</span><span id="L-491"><a href="#L-491"><span class="linenos">491</span></a><span class="sd">        int: The existing or newly created customer_id.</span>
+</span><span id="L-492"><a href="#L-492"><span class="linenos">492</span></a><span class="sd">    """</span>
+</span><span id="L-493"><a href="#L-493"><span class="linenos">493</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
+</span><span id="L-494"><a href="#L-494"><span class="linenos">494</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"LOCK TABLE customer IN EXCLUSIVE MODE"</span><span class="p">)</span>
+</span><span id="L-495"><a href="#L-495"><span class="linenos">495</span></a>        <span class="n">row</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="L-496"><a href="#L-496"><span class="linenos">496</span></a>            <span class="s2">"SELECT customer_id FROM customer_google_identity WHERE google_subject=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="L-497"><a href="#L-497"><span class="linenos">497</span></a>            <span class="p">(</span><span class="n">subject</span><span class="p">,),</span>
+</span><span id="L-498"><a href="#L-498"><span class="linenos">498</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+</span><span id="L-499"><a href="#L-499"><span class="linenos">499</span></a>        <span class="k">if</span> <span class="n">row</span><span class="p">:</span>
+</span><span id="L-500"><a href="#L-500"><span class="linenos">500</span></a>            <span class="k">if</span> <span class="n">email</span><span class="p">:</span>
+</span><span id="L-501"><a href="#L-501"><span class="linenos">501</span></a>                <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="L-502"><a href="#L-502"><span class="linenos">502</span></a>                    <span class="s2">"UPDATE customer SET email=</span><span class="si">%s</span><span class="s2"> WHERE customer_id=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="L-503"><a href="#L-503"><span class="linenos">503</span></a>                    <span class="p">(</span><span class="n">email</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"customer_id"</span><span class="p">]),</span>
+</span><span id="L-504"><a href="#L-504"><span class="linenos">504</span></a>                <span class="p">)</span>
+</span><span id="L-505"><a href="#L-505"><span class="linenos">505</span></a>            <span class="k">return</span> <span class="n">row</span><span class="p">[</span><span class="s2">"customer_id"</span><span class="p">]</span>
+</span><span id="L-506"><a href="#L-506"><span class="linenos">506</span></a>        <span class="n">customer_id</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="L-507"><a href="#L-507"><span class="linenos">507</span></a>            <span class="s2">"SELECT COALESCE(MAX(customer_id),0)+1 AS id FROM customer"</span>
+</span><span id="L-508"><a href="#L-508"><span class="linenos">508</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="s2">"id"</span><span class="p">]</span>
+</span><span id="L-509"><a href="#L-509"><span class="linenos">509</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="L-510"><a href="#L-510"><span class="linenos">510</span></a><span class="w">            </span><span class="sd">"""INSERT INTO customer(customer_id,phone,points,full_name,email)</span>
+</span><span id="L-511"><a href="#L-511"><span class="linenos">511</span></a><span class="sd">            VALUES (%s,%s,0,%s,%s)"""</span><span class="p">,</span>
+</span><span id="L-512"><a href="#L-512"><span class="linenos">512</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">name</span><span class="p">[:</span><span class="mi">150</span><span class="p">],</span> <span class="n">email</span><span class="p">),</span>
+</span><span id="L-513"><a href="#L-513"><span class="linenos">513</span></a>        <span class="p">)</span>
+</span><span id="L-514"><a href="#L-514"><span class="linenos">514</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="L-515"><a href="#L-515"><span class="linenos">515</span></a>            <span class="s2">"INSERT INTO customer_google_identity(google_subject,customer_id) VALUES (</span><span class="si">%s</span><span class="s2">,</span><span class="si">%s</span><span class="s2">)"</span><span class="p">,</span>
+</span><span id="L-516"><a href="#L-516"><span class="linenos">516</span></a>            <span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">customer_id</span><span class="p">),</span>
+</span><span id="L-517"><a href="#L-517"><span class="linenos">517</span></a>        <span class="p">)</span>
+</span><span id="L-518"><a href="#L-518"><span class="linenos">518</span></a>        <span class="k">return</span> <span class="n">customer_id</span>
+</span><span id="L-519"><a href="#L-519"><span class="linenos">519</span></a>
+</span><span id="L-520"><a href="#L-520"><span class="linenos">520</span></a>
+</span><span id="L-521"><a href="#L-521"><span class="linenos">521</span></a><span class="k">def</span><span class="w"> </span><span class="nf">account</span><span class="p">(</span><span class="n">customer_id</span><span class="p">):</span>
+</span><span id="L-522"><a href="#L-522"><span class="linenos">522</span></a><span class="w">    </span><span class="sd">"""Read the public account fields and rewards tier for a customer ID.</span>
+</span><span id="L-523"><a href="#L-523"><span class="linenos">523</span></a>
+</span><span id="L-524"><a href="#L-524"><span class="linenos">524</span></a><span class="sd">    Args:</span>
+</span><span id="L-525"><a href="#L-525"><span class="linenos">525</span></a><span class="sd">        customer_id (int): Customer identifier from the session.</span>
+</span><span id="L-526"><a href="#L-526"><span class="linenos">526</span></a>
+</span><span id="L-527"><a href="#L-527"><span class="linenos">527</span></a><span class="sd">    Returns:</span>
+</span><span id="L-528"><a href="#L-528"><span class="linenos">528</span></a><span class="sd">        dict | None: full_name, points, and the rewards summary fields, or None</span>
+</span><span id="L-529"><a href="#L-529"><span class="linenos">529</span></a><span class="sd">        when the account no longer exists.</span>
+</span><span id="L-530"><a href="#L-530"><span class="linenos">530</span></a><span class="sd">    """</span>
+</span><span id="L-531"><a href="#L-531"><span class="linenos">531</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
+</span><span id="L-532"><a href="#L-532"><span class="linenos">532</span></a>        <span class="n">customer</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="L-533"><a href="#L-533"><span class="linenos">533</span></a><span class="w">            </span><span class="sd">"""SELECT full_name, points, lifetime_spend</span>
+</span><span id="L-534"><a href="#L-534"><span class="linenos">534</span></a><span class="sd">            FROM customer WHERE customer_id=%s"""</span><span class="p">,</span>
+</span><span id="L-535"><a href="#L-535"><span class="linenos">535</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,),</span>
+</span><span id="L-536"><a href="#L-536"><span class="linenos">536</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+</span><span id="L-537"><a href="#L-537"><span class="linenos">537</span></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">customer</span><span class="p">:</span>
+</span><span id="L-538"><a href="#L-538"><span class="linenos">538</span></a>            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="L-539"><a href="#L-539"><span class="linenos">539</span></a>        <span class="n">details</span> <span class="o">=</span> <span class="n">rewards</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">customer</span><span class="p">)</span>
+</span><span id="L-540"><a href="#L-540"><span class="linenos">540</span></a>    <span class="k">return</span> <span class="p">{</span><span class="s2">"full_name"</span><span class="p">:</span> <span class="n">customer</span><span class="p">[</span><span class="s2">"full_name"</span><span class="p">],</span> <span class="s2">"points"</span><span class="p">:</span> <span class="n">customer</span><span class="p">[</span><span class="s2">"points"</span><span class="p">],</span> <span class="o">**</span><span class="n">details</span><span class="p">}</span>
+</span><span id="L-541"><a href="#L-541"><span class="linenos">541</span></a>
+</span><span id="L-542"><a href="#L-542"><span class="linenos">542</span></a>
+</span><span id="L-543"><a href="#L-543"><span class="linenos">543</span></a><span class="k">def</span><span class="w"> </span><span class="nf">recent_orders</span><span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">order_id</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+</span><span id="L-544"><a href="#L-544"><span class="linenos">544</span></a><span class="w">    </span><span class="sd">"""Return only this account's orders within the past calendar month.</span>
+</span><span id="L-545"><a href="#L-545"><span class="linenos">545</span></a>
+</span><span id="L-546"><a href="#L-546"><span class="linenos">546</span></a><span class="sd">    Covers both web orders and orders a cashier rang up while the account was</span>
+</span><span id="L-547"><a href="#L-547"><span class="linenos">547</span></a><span class="sd">    attached; the receipt's ``source`` field distinguishes them.</span>
+</span><span id="L-548"><a href="#L-548"><span class="linenos">548</span></a>
+</span><span id="L-549"><a href="#L-549"><span class="linenos">549</span></a><span class="sd">    Args:</span>
+</span><span id="L-550"><a href="#L-550"><span class="linenos">550</span></a><span class="sd">        customer_id (int): Customer identifier; orders belonging to other</span>
+</span><span id="L-551"><a href="#L-551"><span class="linenos">551</span></a><span class="sd">            accounts are never returned.</span>
+</span><span id="L-552"><a href="#L-552"><span class="linenos">552</span></a><span class="sd">        order_id (int | None): Restrict the result to a single order, used by</span>
+</span><span id="L-553"><a href="#L-553"><span class="linenos">553</span></a><span class="sd">            the reorder flow.</span>
+</span><span id="L-554"><a href="#L-554"><span class="linenos">554</span></a>
+</span><span id="L-555"><a href="#L-555"><span class="linenos">555</span></a><span class="sd">    Returns:</span>
+</span><span id="L-556"><a href="#L-556"><span class="linenos">556</span></a><span class="sd">        list[dict]: Newest-first entries with order_id, an ISO "placed_at"</span>
+</span><span id="L-557"><a href="#L-557"><span class="linenos">557</span></a><span class="sd">        timestamp, and the stored receipt.</span>
+</span><span id="L-558"><a href="#L-558"><span class="linenos">558</span></a><span class="sd">    """</span>
+</span><span id="L-559"><a href="#L-559"><span class="linenos">559</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
+</span><span id="L-560"><a href="#L-560"><span class="linenos">560</span></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="L-561"><a href="#L-561"><span class="linenos">561</span></a><span class="w">            </span><span class="sd">"""SELECT w.order_id, o.OrderDate AS date,</span>
+</span><span id="L-562"><a href="#L-562"><span class="linenos">562</span></a><span class="sd">                o.OrderTime AS time, w.receipt</span>
+</span><span id="L-563"><a href="#L-563"><span class="linenos">563</span></a><span class="sd">            FROM customer_web_order w JOIN Orders o ON o.OrderID=w.order_id</span>
+</span><span id="L-564"><a href="#L-564"><span class="linenos">564</span></a><span class="sd">            WHERE w.customer_id=%s</span>
+</span><span id="L-565"><a href="#L-565"><span class="linenos">565</span></a><span class="sd">              AND o.OrderDate + o.OrderTime &gt;= CURRENT_TIMESTAMP - INTERVAL '1 month'</span>
+</span><span id="L-566"><a href="#L-566"><span class="linenos">566</span></a><span class="sd">              AND o.OrderDate + o.OrderTime &lt;= CURRENT_TIMESTAMP</span>
+</span><span id="L-567"><a href="#L-567"><span class="linenos">567</span></a><span class="sd">              AND (%s::integer IS NULL OR w.order_id=%s)</span>
+</span><span id="L-568"><a href="#L-568"><span class="linenos">568</span></a><span class="sd">            ORDER BY o.OrderDate DESC, o.OrderTime DESC, w.order_id DESC"""</span><span class="p">,</span>
+</span><span id="L-569"><a href="#L-569"><span class="linenos">569</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">order_id</span><span class="p">,</span> <span class="n">order_id</span><span class="p">),</span>
+</span><span id="L-570"><a href="#L-570"><span class="linenos">570</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+</span><span id="L-571"><a href="#L-571"><span class="linenos">571</span></a>    <span class="k">return</span> <span class="p">[</span>
+</span><span id="L-572"><a href="#L-572"><span class="linenos">572</span></a>        <span class="p">{</span>
+</span><span id="L-573"><a href="#L-573"><span class="linenos">573</span></a>            <span class="s2">"order_id"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"order_id"</span><span class="p">],</span>
+</span><span id="L-574"><a href="#L-574"><span class="linenos">574</span></a>            <span class="s2">"placed_at"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'date'</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">T</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'time'</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="L-575"><a href="#L-575"><span class="linenos">575</span></a>            <span class="s2">"receipt"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"receipt"</span><span class="p">],</span>
+</span><span id="L-576"><a href="#L-576"><span class="linenos">576</span></a>        <span class="p">}</span>
+</span><span id="L-577"><a href="#L-577"><span class="linenos">577</span></a>        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span>
+</span><span id="L-578"><a href="#L-578"><span class="linenos">578</span></a>    <span class="p">]</span>
 </span></pre></div>
 
 
@@ -1409,20 +1439,10 @@ insufficient point balance.</li>
 </span><span id="checkout-436"><a href="#checkout-436"><span class="linenos">436</span></a>            <span class="k">if</span> <span class="n">receipt</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"points_redeemed"</span><span class="p">):</span>
 </span><span id="checkout-437"><a href="#checkout-437"><span class="linenos">437</span></a>                <span class="n">receipt</span><span class="p">[</span><span class="s2">"rewards"</span><span class="p">][</span><span class="s2">"points_redeemed"</span><span class="p">]</span> <span class="o">=</span> <span class="n">receipt</span><span class="p">[</span><span class="s2">"points_redeemed"</span><span class="p">]</span>
 </span><span id="checkout-438"><a href="#checkout-438"><span class="linenos">438</span></a>            <span class="n">points_earned</span> <span class="o">=</span> <span class="n">receipt</span><span class="p">[</span><span class="s2">"rewards"</span><span class="p">][</span><span class="s2">"points_earned"</span><span class="p">]</span>
-</span><span id="checkout-439"><a href="#checkout-439"><span class="linenos">439</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="checkout-440"><a href="#checkout-440"><span class="linenos">440</span></a><span class="w">            </span><span class="sd">"""INSERT INTO customer_web_order</span>
-</span><span id="checkout-441"><a href="#checkout-441"><span class="linenos">441</span></a><span class="sd">            (order_id, customer_id, checkout_key, browser_key, receipt, points_earned)</span>
-</span><span id="checkout-442"><a href="#checkout-442"><span class="linenos">442</span></a><span class="sd">            VALUES (%s,%s,%s,%s,%s,%s)"""</span><span class="p">,</span>
-</span><span id="checkout-443"><a href="#checkout-443"><span class="linenos">443</span></a>            <span class="p">(</span>
-</span><span id="checkout-444"><a href="#checkout-444"><span class="linenos">444</span></a>                <span class="n">order_id</span><span class="p">,</span>
-</span><span id="checkout-445"><a href="#checkout-445"><span class="linenos">445</span></a>                <span class="n">customer_id</span><span class="p">,</span>
-</span><span id="checkout-446"><a href="#checkout-446"><span class="linenos">446</span></a>                <span class="n">checkout_key</span><span class="p">,</span>
-</span><span id="checkout-447"><a href="#checkout-447"><span class="linenos">447</span></a>                <span class="n">browser_key</span><span class="p">,</span>
-</span><span id="checkout-448"><a href="#checkout-448"><span class="linenos">448</span></a>                <span class="n">Jsonb</span><span class="p">(</span><span class="n">receipt</span><span class="p">),</span>
-</span><span id="checkout-449"><a href="#checkout-449"><span class="linenos">449</span></a>                <span class="n">points_earned</span><span class="p">,</span>
-</span><span id="checkout-450"><a href="#checkout-450"><span class="linenos">450</span></a>            <span class="p">),</span>
-</span><span id="checkout-451"><a href="#checkout-451"><span class="linenos">451</span></a>        <span class="p">)</span>
-</span><span id="checkout-452"><a href="#checkout-452"><span class="linenos">452</span></a>        <span class="k">return</span> <span class="n">receipt</span>
+</span><span id="checkout-439"><a href="#checkout-439"><span class="linenos">439</span></a>        <span class="n">save_order_receipt</span><span class="p">(</span>
+</span><span id="checkout-440"><a href="#checkout-440"><span class="linenos">440</span></a>            <span class="n">conn</span><span class="p">,</span> <span class="n">customer_id</span><span class="p">,</span> <span class="n">checkout_key</span><span class="p">,</span> <span class="n">browser_key</span><span class="p">,</span> <span class="n">receipt</span><span class="p">,</span> <span class="n">points_earned</span>
+</span><span id="checkout-441"><a href="#checkout-441"><span class="linenos">441</span></a>        <span class="p">)</span>
+</span><span id="checkout-442"><a href="#checkout-442"><span class="linenos">442</span></a>        <span class="k">return</span> <span class="n">receipt</span>
 </span></pre></div>
 
 
@@ -1468,6 +1488,74 @@ points, or any cart validation failure.</li>
 
 
                 </section>
+                <section id="save_order_receipt">
+                            <input id="save_order_receipt-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
+<div class="attr function">
+            
+        <span class="def">def</span>
+        <span class="name">save_order_receipt</span><span class="signature pdoc-code condensed">(<span class="param"><span class="n">conn</span>, </span><span class="param"><span class="n">customer_id</span>, </span><span class="param"><span class="n">checkout_key</span>, </span><span class="param"><span class="n">browser_key</span>, </span><span class="param"><span class="n">receipt</span>, </span><span class="param"><span class="n">points_earned</span></span><span class="return-annotation">):</span></span>
+
+                <label class="view-source-button" for="save_order_receipt-view-source"><span>View Source</span></label>
+
+    </div>
+    <a class="headerlink" href="#save_order_receipt"></a>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="save_order_receipt-445"><a href="#save_order_receipt-445"><span class="linenos">445</span></a><span class="k">def</span><span class="w"> </span><span class="nf">save_order_receipt</span><span class="p">(</span>
+</span><span id="save_order_receipt-446"><a href="#save_order_receipt-446"><span class="linenos">446</span></a>    <span class="n">conn</span><span class="p">,</span> <span class="n">customer_id</span><span class="p">,</span> <span class="n">checkout_key</span><span class="p">,</span> <span class="n">browser_key</span><span class="p">,</span> <span class="n">receipt</span><span class="p">,</span> <span class="n">points_earned</span>
+</span><span id="save_order_receipt-447"><a href="#save_order_receipt-447"><span class="linenos">447</span></a><span class="p">):</span>
+</span><span id="save_order_receipt-448"><a href="#save_order_receipt-448"><span class="linenos">448</span></a><span class="w">    </span><span class="sd">"""Store a receipt and its account association inside the order transaction.</span>
+</span><span id="save_order_receipt-449"><a href="#save_order_receipt-449"><span class="linenos">449</span></a>
+</span><span id="save_order_receipt-450"><a href="#save_order_receipt-450"><span class="linenos">450</span></a><span class="sd">    Shared by the customer app and the staff cashier so that orders placed at the</span>
+</span><span id="save_order_receipt-451"><a href="#save_order_receipt-451"><span class="linenos">451</span></a><span class="sd">    register appear in the customer's Previous orders alongside web orders.</span>
+</span><span id="save_order_receipt-452"><a href="#save_order_receipt-452"><span class="linenos">452</span></a>
+</span><span id="save_order_receipt-453"><a href="#save_order_receipt-453"><span class="linenos">453</span></a><span class="sd">    Args:</span>
+</span><span id="save_order_receipt-454"><a href="#save_order_receipt-454"><span class="linenos">454</span></a><span class="sd">        conn: Open database connection inside the order's transaction.</span>
+</span><span id="save_order_receipt-455"><a href="#save_order_receipt-455"><span class="linenos">455</span></a><span class="sd">        customer_id (int): Rewards account the order belongs to.</span>
+</span><span id="save_order_receipt-456"><a href="#save_order_receipt-456"><span class="linenos">456</span></a><span class="sd">        checkout_key (str): Idempotency key identifying this checkout attempt.</span>
+</span><span id="save_order_receipt-457"><a href="#save_order_receipt-457"><span class="linenos">457</span></a><span class="sd">        browser_key (str): Browser identifier bound to the checkout session.</span>
+</span><span id="save_order_receipt-458"><a href="#save_order_receipt-458"><span class="linenos">458</span></a><span class="sd">        receipt (dict): Receipt document (lines, totals, rewards) stored as JSONB;</span>
+</span><span id="save_order_receipt-459"><a href="#save_order_receipt-459"><span class="linenos">459</span></a><span class="sd">            its ``order_id`` is used as the order reference.</span>
+</span><span id="save_order_receipt-460"><a href="#save_order_receipt-460"><span class="linenos">460</span></a><span class="sd">        points_earned (int): Loyalty points awarded for the order.</span>
+</span><span id="save_order_receipt-461"><a href="#save_order_receipt-461"><span class="linenos">461</span></a>
+</span><span id="save_order_receipt-462"><a href="#save_order_receipt-462"><span class="linenos">462</span></a><span class="sd">    Side effects: inserts one row into ``customer_web_order``.</span>
+</span><span id="save_order_receipt-463"><a href="#save_order_receipt-463"><span class="linenos">463</span></a><span class="sd">    """</span>
+</span><span id="save_order_receipt-464"><a href="#save_order_receipt-464"><span class="linenos">464</span></a>    <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="save_order_receipt-465"><a href="#save_order_receipt-465"><span class="linenos">465</span></a><span class="w">        </span><span class="sd">"""INSERT INTO customer_web_order</span>
+</span><span id="save_order_receipt-466"><a href="#save_order_receipt-466"><span class="linenos">466</span></a><span class="sd">        (order_id, customer_id, checkout_key, browser_key, receipt, points_earned)</span>
+</span><span id="save_order_receipt-467"><a href="#save_order_receipt-467"><span class="linenos">467</span></a><span class="sd">        VALUES (%s,%s,%s,%s,%s,%s)"""</span><span class="p">,</span>
+</span><span id="save_order_receipt-468"><a href="#save_order_receipt-468"><span class="linenos">468</span></a>        <span class="p">(</span>
+</span><span id="save_order_receipt-469"><a href="#save_order_receipt-469"><span class="linenos">469</span></a>            <span class="n">receipt</span><span class="p">[</span><span class="s2">"order_id"</span><span class="p">],</span>
+</span><span id="save_order_receipt-470"><a href="#save_order_receipt-470"><span class="linenos">470</span></a>            <span class="n">customer_id</span><span class="p">,</span>
+</span><span id="save_order_receipt-471"><a href="#save_order_receipt-471"><span class="linenos">471</span></a>            <span class="n">checkout_key</span><span class="p">,</span>
+</span><span id="save_order_receipt-472"><a href="#save_order_receipt-472"><span class="linenos">472</span></a>            <span class="n">browser_key</span><span class="p">,</span>
+</span><span id="save_order_receipt-473"><a href="#save_order_receipt-473"><span class="linenos">473</span></a>            <span class="n">Jsonb</span><span class="p">(</span><span class="n">receipt</span><span class="p">),</span>
+</span><span id="save_order_receipt-474"><a href="#save_order_receipt-474"><span class="linenos">474</span></a>            <span class="n">points_earned</span><span class="p">,</span>
+</span><span id="save_order_receipt-475"><a href="#save_order_receipt-475"><span class="linenos">475</span></a>        <span class="p">),</span>
+</span><span id="save_order_receipt-476"><a href="#save_order_receipt-476"><span class="linenos">476</span></a>    <span class="p">)</span>
+</span></pre></div>
+
+
+            <div class="docstring"><p>Store a receipt and its account association inside the order transaction.</p>
+
+<p>Shared by the customer app and the staff cashier so that orders placed at the
+register appear in the customer's Previous orders alongside web orders.</p>
+
+<h6 id="arguments">Arguments:</h6>
+
+<ul>
+<li><strong>conn:</strong>  Open database connection inside the order's transaction.</li>
+<li><strong>customer_id (int):</strong>  Rewards account the order belongs to.</li>
+<li><strong>checkout_key (str):</strong>  Idempotency key identifying this checkout attempt.</li>
+<li><strong>browser_key (str):</strong>  Browser identifier bound to the checkout session.</li>
+<li><strong>receipt (dict):</strong>  Receipt document (lines, totals, rewards) stored as JSONB;
+its <code>order_id</code> is used as the order reference.</li>
+<li><strong>points_earned (int):</strong>  Loyalty points awarded for the order.</li>
+</ul>
+
+<p>Side effects: inserts one row into <code>customer_web_order</code>.</p>
+</div>
+
+
+                </section>
                 <section id="google_customer">
                             <input id="google_customer-view-source" class="view-source-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
 <div class="attr function">
@@ -1479,47 +1567,47 @@ points, or any cart validation failure.</li>
 
     </div>
     <a class="headerlink" href="#google_customer"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="google_customer-455"><a href="#google_customer-455"><span class="linenos">455</span></a><span class="k">def</span><span class="w"> </span><span class="nf">google_customer</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-</span><span id="google_customer-456"><a href="#google_customer-456"><span class="linenos">456</span></a><span class="w">    </span><span class="sd">"""Find or create a customer associated with a verified Google subject.</span>
-</span><span id="google_customer-457"><a href="#google_customer-457"><span class="linenos">457</span></a>
-</span><span id="google_customer-458"><a href="#google_customer-458"><span class="linenos">458</span></a><span class="sd">    Creates the customer row and identity link on first sign-in and refreshes</span>
-</span><span id="google_customer-459"><a href="#google_customer-459"><span class="linenos">459</span></a><span class="sd">    the stored email on later sign-ins. Runs under an exclusive table lock so</span>
-</span><span id="google_customer-460"><a href="#google_customer-460"><span class="linenos">460</span></a><span class="sd">    concurrent first sign-ins cannot create duplicate accounts.</span>
-</span><span id="google_customer-461"><a href="#google_customer-461"><span class="linenos">461</span></a>
-</span><span id="google_customer-462"><a href="#google_customer-462"><span class="linenos">462</span></a><span class="sd">    Args:</span>
-</span><span id="google_customer-463"><a href="#google_customer-463"><span class="linenos">463</span></a><span class="sd">        subject (str): Verified Google "sub" identifier.</span>
-</span><span id="google_customer-464"><a href="#google_customer-464"><span class="linenos">464</span></a><span class="sd">        name (str): Display name, truncated to 150 characters for new accounts.</span>
-</span><span id="google_customer-465"><a href="#google_customer-465"><span class="linenos">465</span></a><span class="sd">        email (str | None): Verified email address, if Google provided one.</span>
-</span><span id="google_customer-466"><a href="#google_customer-466"><span class="linenos">466</span></a>
-</span><span id="google_customer-467"><a href="#google_customer-467"><span class="linenos">467</span></a><span class="sd">    Returns:</span>
-</span><span id="google_customer-468"><a href="#google_customer-468"><span class="linenos">468</span></a><span class="sd">        int: The existing or newly created customer_id.</span>
-</span><span id="google_customer-469"><a href="#google_customer-469"><span class="linenos">469</span></a><span class="sd">    """</span>
-</span><span id="google_customer-470"><a href="#google_customer-470"><span class="linenos">470</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
-</span><span id="google_customer-471"><a href="#google_customer-471"><span class="linenos">471</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"LOCK TABLE customer IN EXCLUSIVE MODE"</span><span class="p">)</span>
-</span><span id="google_customer-472"><a href="#google_customer-472"><span class="linenos">472</span></a>        <span class="n">row</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="google_customer-473"><a href="#google_customer-473"><span class="linenos">473</span></a>            <span class="s2">"SELECT customer_id FROM customer_google_identity WHERE google_subject=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="google_customer-474"><a href="#google_customer-474"><span class="linenos">474</span></a>            <span class="p">(</span><span class="n">subject</span><span class="p">,),</span>
-</span><span id="google_customer-475"><a href="#google_customer-475"><span class="linenos">475</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
-</span><span id="google_customer-476"><a href="#google_customer-476"><span class="linenos">476</span></a>        <span class="k">if</span> <span class="n">row</span><span class="p">:</span>
-</span><span id="google_customer-477"><a href="#google_customer-477"><span class="linenos">477</span></a>            <span class="k">if</span> <span class="n">email</span><span class="p">:</span>
-</span><span id="google_customer-478"><a href="#google_customer-478"><span class="linenos">478</span></a>                <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="google_customer-479"><a href="#google_customer-479"><span class="linenos">479</span></a>                    <span class="s2">"UPDATE customer SET email=</span><span class="si">%s</span><span class="s2"> WHERE customer_id=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="google_customer-480"><a href="#google_customer-480"><span class="linenos">480</span></a>                    <span class="p">(</span><span class="n">email</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"customer_id"</span><span class="p">]),</span>
-</span><span id="google_customer-481"><a href="#google_customer-481"><span class="linenos">481</span></a>                <span class="p">)</span>
-</span><span id="google_customer-482"><a href="#google_customer-482"><span class="linenos">482</span></a>            <span class="k">return</span> <span class="n">row</span><span class="p">[</span><span class="s2">"customer_id"</span><span class="p">]</span>
-</span><span id="google_customer-483"><a href="#google_customer-483"><span class="linenos">483</span></a>        <span class="n">customer_id</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="google_customer-484"><a href="#google_customer-484"><span class="linenos">484</span></a>            <span class="s2">"SELECT COALESCE(MAX(customer_id),0)+1 AS id FROM customer"</span>
-</span><span id="google_customer-485"><a href="#google_customer-485"><span class="linenos">485</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="s2">"id"</span><span class="p">]</span>
-</span><span id="google_customer-486"><a href="#google_customer-486"><span class="linenos">486</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="google_customer-487"><a href="#google_customer-487"><span class="linenos">487</span></a><span class="w">            </span><span class="sd">"""INSERT INTO customer(customer_id,phone,points,full_name,email)</span>
-</span><span id="google_customer-488"><a href="#google_customer-488"><span class="linenos">488</span></a><span class="sd">            VALUES (%s,%s,0,%s,%s)"""</span><span class="p">,</span>
-</span><span id="google_customer-489"><a href="#google_customer-489"><span class="linenos">489</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">name</span><span class="p">[:</span><span class="mi">150</span><span class="p">],</span> <span class="n">email</span><span class="p">),</span>
-</span><span id="google_customer-490"><a href="#google_customer-490"><span class="linenos">490</span></a>        <span class="p">)</span>
-</span><span id="google_customer-491"><a href="#google_customer-491"><span class="linenos">491</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="google_customer-492"><a href="#google_customer-492"><span class="linenos">492</span></a>            <span class="s2">"INSERT INTO customer_google_identity(google_subject,customer_id) VALUES (</span><span class="si">%s</span><span class="s2">,</span><span class="si">%s</span><span class="s2">)"</span><span class="p">,</span>
-</span><span id="google_customer-493"><a href="#google_customer-493"><span class="linenos">493</span></a>            <span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">customer_id</span><span class="p">),</span>
-</span><span id="google_customer-494"><a href="#google_customer-494"><span class="linenos">494</span></a>        <span class="p">)</span>
-</span><span id="google_customer-495"><a href="#google_customer-495"><span class="linenos">495</span></a>        <span class="k">return</span> <span class="n">customer_id</span>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="google_customer-479"><a href="#google_customer-479"><span class="linenos">479</span></a><span class="k">def</span><span class="w"> </span><span class="nf">google_customer</span><span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+</span><span id="google_customer-480"><a href="#google_customer-480"><span class="linenos">480</span></a><span class="w">    </span><span class="sd">"""Find or create a customer associated with a verified Google subject.</span>
+</span><span id="google_customer-481"><a href="#google_customer-481"><span class="linenos">481</span></a>
+</span><span id="google_customer-482"><a href="#google_customer-482"><span class="linenos">482</span></a><span class="sd">    Creates the customer row and identity link on first sign-in and refreshes</span>
+</span><span id="google_customer-483"><a href="#google_customer-483"><span class="linenos">483</span></a><span class="sd">    the stored email on later sign-ins. Runs under an exclusive table lock so</span>
+</span><span id="google_customer-484"><a href="#google_customer-484"><span class="linenos">484</span></a><span class="sd">    concurrent first sign-ins cannot create duplicate accounts.</span>
+</span><span id="google_customer-485"><a href="#google_customer-485"><span class="linenos">485</span></a>
+</span><span id="google_customer-486"><a href="#google_customer-486"><span class="linenos">486</span></a><span class="sd">    Args:</span>
+</span><span id="google_customer-487"><a href="#google_customer-487"><span class="linenos">487</span></a><span class="sd">        subject (str): Verified Google "sub" identifier.</span>
+</span><span id="google_customer-488"><a href="#google_customer-488"><span class="linenos">488</span></a><span class="sd">        name (str): Display name, truncated to 150 characters for new accounts.</span>
+</span><span id="google_customer-489"><a href="#google_customer-489"><span class="linenos">489</span></a><span class="sd">        email (str | None): Verified email address, if Google provided one.</span>
+</span><span id="google_customer-490"><a href="#google_customer-490"><span class="linenos">490</span></a>
+</span><span id="google_customer-491"><a href="#google_customer-491"><span class="linenos">491</span></a><span class="sd">    Returns:</span>
+</span><span id="google_customer-492"><a href="#google_customer-492"><span class="linenos">492</span></a><span class="sd">        int: The existing or newly created customer_id.</span>
+</span><span id="google_customer-493"><a href="#google_customer-493"><span class="linenos">493</span></a><span class="sd">    """</span>
+</span><span id="google_customer-494"><a href="#google_customer-494"><span class="linenos">494</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
+</span><span id="google_customer-495"><a href="#google_customer-495"><span class="linenos">495</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"LOCK TABLE customer IN EXCLUSIVE MODE"</span><span class="p">)</span>
+</span><span id="google_customer-496"><a href="#google_customer-496"><span class="linenos">496</span></a>        <span class="n">row</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="google_customer-497"><a href="#google_customer-497"><span class="linenos">497</span></a>            <span class="s2">"SELECT customer_id FROM customer_google_identity WHERE google_subject=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="google_customer-498"><a href="#google_customer-498"><span class="linenos">498</span></a>            <span class="p">(</span><span class="n">subject</span><span class="p">,),</span>
+</span><span id="google_customer-499"><a href="#google_customer-499"><span class="linenos">499</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+</span><span id="google_customer-500"><a href="#google_customer-500"><span class="linenos">500</span></a>        <span class="k">if</span> <span class="n">row</span><span class="p">:</span>
+</span><span id="google_customer-501"><a href="#google_customer-501"><span class="linenos">501</span></a>            <span class="k">if</span> <span class="n">email</span><span class="p">:</span>
+</span><span id="google_customer-502"><a href="#google_customer-502"><span class="linenos">502</span></a>                <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="google_customer-503"><a href="#google_customer-503"><span class="linenos">503</span></a>                    <span class="s2">"UPDATE customer SET email=</span><span class="si">%s</span><span class="s2"> WHERE customer_id=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="google_customer-504"><a href="#google_customer-504"><span class="linenos">504</span></a>                    <span class="p">(</span><span class="n">email</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"customer_id"</span><span class="p">]),</span>
+</span><span id="google_customer-505"><a href="#google_customer-505"><span class="linenos">505</span></a>                <span class="p">)</span>
+</span><span id="google_customer-506"><a href="#google_customer-506"><span class="linenos">506</span></a>            <span class="k">return</span> <span class="n">row</span><span class="p">[</span><span class="s2">"customer_id"</span><span class="p">]</span>
+</span><span id="google_customer-507"><a href="#google_customer-507"><span class="linenos">507</span></a>        <span class="n">customer_id</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="google_customer-508"><a href="#google_customer-508"><span class="linenos">508</span></a>            <span class="s2">"SELECT COALESCE(MAX(customer_id),0)+1 AS id FROM customer"</span>
+</span><span id="google_customer-509"><a href="#google_customer-509"><span class="linenos">509</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="s2">"id"</span><span class="p">]</span>
+</span><span id="google_customer-510"><a href="#google_customer-510"><span class="linenos">510</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="google_customer-511"><a href="#google_customer-511"><span class="linenos">511</span></a><span class="w">            </span><span class="sd">"""INSERT INTO customer(customer_id,phone,points,full_name,email)</span>
+</span><span id="google_customer-512"><a href="#google_customer-512"><span class="linenos">512</span></a><span class="sd">            VALUES (%s,%s,0,%s,%s)"""</span><span class="p">,</span>
+</span><span id="google_customer-513"><a href="#google_customer-513"><span class="linenos">513</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">name</span><span class="p">[:</span><span class="mi">150</span><span class="p">],</span> <span class="n">email</span><span class="p">),</span>
+</span><span id="google_customer-514"><a href="#google_customer-514"><span class="linenos">514</span></a>        <span class="p">)</span>
+</span><span id="google_customer-515"><a href="#google_customer-515"><span class="linenos">515</span></a>        <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="google_customer-516"><a href="#google_customer-516"><span class="linenos">516</span></a>            <span class="s2">"INSERT INTO customer_google_identity(google_subject,customer_id) VALUES (</span><span class="si">%s</span><span class="s2">,</span><span class="si">%s</span><span class="s2">)"</span><span class="p">,</span>
+</span><span id="google_customer-517"><a href="#google_customer-517"><span class="linenos">517</span></a>            <span class="p">(</span><span class="n">subject</span><span class="p">,</span> <span class="n">customer_id</span><span class="p">),</span>
+</span><span id="google_customer-518"><a href="#google_customer-518"><span class="linenos">518</span></a>        <span class="p">)</span>
+</span><span id="google_customer-519"><a href="#google_customer-519"><span class="linenos">519</span></a>        <span class="k">return</span> <span class="n">customer_id</span>
 </span></pre></div>
 
 
@@ -1557,26 +1645,26 @@ concurrent first sign-ins cannot create duplicate accounts.</p>
 
     </div>
     <a class="headerlink" href="#account"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="account-498"><a href="#account-498"><span class="linenos">498</span></a><span class="k">def</span><span class="w"> </span><span class="nf">account</span><span class="p">(</span><span class="n">customer_id</span><span class="p">):</span>
-</span><span id="account-499"><a href="#account-499"><span class="linenos">499</span></a><span class="w">    </span><span class="sd">"""Read the public account fields and rewards tier for a customer ID.</span>
-</span><span id="account-500"><a href="#account-500"><span class="linenos">500</span></a>
-</span><span id="account-501"><a href="#account-501"><span class="linenos">501</span></a><span class="sd">    Args:</span>
-</span><span id="account-502"><a href="#account-502"><span class="linenos">502</span></a><span class="sd">        customer_id (int): Customer identifier from the session.</span>
-</span><span id="account-503"><a href="#account-503"><span class="linenos">503</span></a>
-</span><span id="account-504"><a href="#account-504"><span class="linenos">504</span></a><span class="sd">    Returns:</span>
-</span><span id="account-505"><a href="#account-505"><span class="linenos">505</span></a><span class="sd">        dict | None: full_name, points, and the rewards summary fields, or None</span>
-</span><span id="account-506"><a href="#account-506"><span class="linenos">506</span></a><span class="sd">        when the account no longer exists.</span>
-</span><span id="account-507"><a href="#account-507"><span class="linenos">507</span></a><span class="sd">    """</span>
-</span><span id="account-508"><a href="#account-508"><span class="linenos">508</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
-</span><span id="account-509"><a href="#account-509"><span class="linenos">509</span></a>        <span class="n">customer</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="account-510"><a href="#account-510"><span class="linenos">510</span></a><span class="w">            </span><span class="sd">"""SELECT full_name, points, lifetime_spend</span>
-</span><span id="account-511"><a href="#account-511"><span class="linenos">511</span></a><span class="sd">            FROM customer WHERE customer_id=%s"""</span><span class="p">,</span>
-</span><span id="account-512"><a href="#account-512"><span class="linenos">512</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,),</span>
-</span><span id="account-513"><a href="#account-513"><span class="linenos">513</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
-</span><span id="account-514"><a href="#account-514"><span class="linenos">514</span></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">customer</span><span class="p">:</span>
-</span><span id="account-515"><a href="#account-515"><span class="linenos">515</span></a>            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="account-516"><a href="#account-516"><span class="linenos">516</span></a>        <span class="n">details</span> <span class="o">=</span> <span class="n">rewards</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">customer</span><span class="p">)</span>
-</span><span id="account-517"><a href="#account-517"><span class="linenos">517</span></a>    <span class="k">return</span> <span class="p">{</span><span class="s2">"full_name"</span><span class="p">:</span> <span class="n">customer</span><span class="p">[</span><span class="s2">"full_name"</span><span class="p">],</span> <span class="s2">"points"</span><span class="p">:</span> <span class="n">customer</span><span class="p">[</span><span class="s2">"points"</span><span class="p">],</span> <span class="o">**</span><span class="n">details</span><span class="p">}</span>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="account-522"><a href="#account-522"><span class="linenos">522</span></a><span class="k">def</span><span class="w"> </span><span class="nf">account</span><span class="p">(</span><span class="n">customer_id</span><span class="p">):</span>
+</span><span id="account-523"><a href="#account-523"><span class="linenos">523</span></a><span class="w">    </span><span class="sd">"""Read the public account fields and rewards tier for a customer ID.</span>
+</span><span id="account-524"><a href="#account-524"><span class="linenos">524</span></a>
+</span><span id="account-525"><a href="#account-525"><span class="linenos">525</span></a><span class="sd">    Args:</span>
+</span><span id="account-526"><a href="#account-526"><span class="linenos">526</span></a><span class="sd">        customer_id (int): Customer identifier from the session.</span>
+</span><span id="account-527"><a href="#account-527"><span class="linenos">527</span></a>
+</span><span id="account-528"><a href="#account-528"><span class="linenos">528</span></a><span class="sd">    Returns:</span>
+</span><span id="account-529"><a href="#account-529"><span class="linenos">529</span></a><span class="sd">        dict | None: full_name, points, and the rewards summary fields, or None</span>
+</span><span id="account-530"><a href="#account-530"><span class="linenos">530</span></a><span class="sd">        when the account no longer exists.</span>
+</span><span id="account-531"><a href="#account-531"><span class="linenos">531</span></a><span class="sd">    """</span>
+</span><span id="account-532"><a href="#account-532"><span class="linenos">532</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
+</span><span id="account-533"><a href="#account-533"><span class="linenos">533</span></a>        <span class="n">customer</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="account-534"><a href="#account-534"><span class="linenos">534</span></a><span class="w">            </span><span class="sd">"""SELECT full_name, points, lifetime_spend</span>
+</span><span id="account-535"><a href="#account-535"><span class="linenos">535</span></a><span class="sd">            FROM customer WHERE customer_id=%s"""</span><span class="p">,</span>
+</span><span id="account-536"><a href="#account-536"><span class="linenos">536</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,),</span>
+</span><span id="account-537"><a href="#account-537"><span class="linenos">537</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+</span><span id="account-538"><a href="#account-538"><span class="linenos">538</span></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">customer</span><span class="p">:</span>
+</span><span id="account-539"><a href="#account-539"><span class="linenos">539</span></a>            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="account-540"><a href="#account-540"><span class="linenos">540</span></a>        <span class="n">details</span> <span class="o">=</span> <span class="n">rewards</span><span class="o">.</span><span class="n">summary</span><span class="p">(</span><span class="n">conn</span><span class="p">,</span> <span class="n">customer</span><span class="p">)</span>
+</span><span id="account-541"><a href="#account-541"><span class="linenos">541</span></a>    <span class="k">return</span> <span class="p">{</span><span class="s2">"full_name"</span><span class="p">:</span> <span class="n">customer</span><span class="p">[</span><span class="s2">"full_name"</span><span class="p">],</span> <span class="s2">"points"</span><span class="p">:</span> <span class="n">customer</span><span class="p">[</span><span class="s2">"points"</span><span class="p">],</span> <span class="o">**</span><span class="n">details</span><span class="p">}</span>
 </span></pre></div>
 
 
@@ -1609,43 +1697,49 @@ concurrent first sign-ins cannot create duplicate accounts.</p>
 
     </div>
     <a class="headerlink" href="#recent_orders"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="recent_orders-520"><a href="#recent_orders-520"><span class="linenos">520</span></a><span class="k">def</span><span class="w"> </span><span class="nf">recent_orders</span><span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">order_id</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-</span><span id="recent_orders-521"><a href="#recent_orders-521"><span class="linenos">521</span></a><span class="w">    </span><span class="sd">"""Return only this account's web orders within the past calendar month.</span>
-</span><span id="recent_orders-522"><a href="#recent_orders-522"><span class="linenos">522</span></a>
-</span><span id="recent_orders-523"><a href="#recent_orders-523"><span class="linenos">523</span></a><span class="sd">    Args:</span>
-</span><span id="recent_orders-524"><a href="#recent_orders-524"><span class="linenos">524</span></a><span class="sd">        customer_id (int): Customer identifier; orders belonging to other</span>
-</span><span id="recent_orders-525"><a href="#recent_orders-525"><span class="linenos">525</span></a><span class="sd">            accounts are never returned.</span>
-</span><span id="recent_orders-526"><a href="#recent_orders-526"><span class="linenos">526</span></a><span class="sd">        order_id (int | None): Restrict the result to a single order, used by</span>
-</span><span id="recent_orders-527"><a href="#recent_orders-527"><span class="linenos">527</span></a><span class="sd">            the reorder flow.</span>
-</span><span id="recent_orders-528"><a href="#recent_orders-528"><span class="linenos">528</span></a>
-</span><span id="recent_orders-529"><a href="#recent_orders-529"><span class="linenos">529</span></a><span class="sd">    Returns:</span>
-</span><span id="recent_orders-530"><a href="#recent_orders-530"><span class="linenos">530</span></a><span class="sd">        list[dict]: Newest-first entries with order_id, an ISO "placed_at"</span>
-</span><span id="recent_orders-531"><a href="#recent_orders-531"><span class="linenos">531</span></a><span class="sd">        timestamp, and the stored receipt.</span>
-</span><span id="recent_orders-532"><a href="#recent_orders-532"><span class="linenos">532</span></a><span class="sd">    """</span>
-</span><span id="recent_orders-533"><a href="#recent_orders-533"><span class="linenos">533</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
-</span><span id="recent_orders-534"><a href="#recent_orders-534"><span class="linenos">534</span></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-</span><span id="recent_orders-535"><a href="#recent_orders-535"><span class="linenos">535</span></a><span class="w">            </span><span class="sd">"""SELECT w.order_id, o.OrderDate AS date,</span>
-</span><span id="recent_orders-536"><a href="#recent_orders-536"><span class="linenos">536</span></a><span class="sd">                o.OrderTime AS time, w.receipt</span>
-</span><span id="recent_orders-537"><a href="#recent_orders-537"><span class="linenos">537</span></a><span class="sd">            FROM customer_web_order w JOIN Orders o ON o.OrderID=w.order_id</span>
-</span><span id="recent_orders-538"><a href="#recent_orders-538"><span class="linenos">538</span></a><span class="sd">            WHERE w.customer_id=%s</span>
-</span><span id="recent_orders-539"><a href="#recent_orders-539"><span class="linenos">539</span></a><span class="sd">              AND o.OrderDate + o.OrderTime &gt;= CURRENT_TIMESTAMP - INTERVAL '1 month'</span>
-</span><span id="recent_orders-540"><a href="#recent_orders-540"><span class="linenos">540</span></a><span class="sd">              AND o.OrderDate + o.OrderTime &lt;= CURRENT_TIMESTAMP</span>
-</span><span id="recent_orders-541"><a href="#recent_orders-541"><span class="linenos">541</span></a><span class="sd">              AND (%s::integer IS NULL OR w.order_id=%s)</span>
-</span><span id="recent_orders-542"><a href="#recent_orders-542"><span class="linenos">542</span></a><span class="sd">            ORDER BY o.OrderDate DESC, o.OrderTime DESC, w.order_id DESC"""</span><span class="p">,</span>
-</span><span id="recent_orders-543"><a href="#recent_orders-543"><span class="linenos">543</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">order_id</span><span class="p">,</span> <span class="n">order_id</span><span class="p">),</span>
-</span><span id="recent_orders-544"><a href="#recent_orders-544"><span class="linenos">544</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
-</span><span id="recent_orders-545"><a href="#recent_orders-545"><span class="linenos">545</span></a>    <span class="k">return</span> <span class="p">[</span>
-</span><span id="recent_orders-546"><a href="#recent_orders-546"><span class="linenos">546</span></a>        <span class="p">{</span>
-</span><span id="recent_orders-547"><a href="#recent_orders-547"><span class="linenos">547</span></a>            <span class="s2">"order_id"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"order_id"</span><span class="p">],</span>
-</span><span id="recent_orders-548"><a href="#recent_orders-548"><span class="linenos">548</span></a>            <span class="s2">"placed_at"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'date'</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">T</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'time'</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="recent_orders-549"><a href="#recent_orders-549"><span class="linenos">549</span></a>            <span class="s2">"receipt"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"receipt"</span><span class="p">],</span>
-</span><span id="recent_orders-550"><a href="#recent_orders-550"><span class="linenos">550</span></a>        <span class="p">}</span>
-</span><span id="recent_orders-551"><a href="#recent_orders-551"><span class="linenos">551</span></a>        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span>
-</span><span id="recent_orders-552"><a href="#recent_orders-552"><span class="linenos">552</span></a>    <span class="p">]</span>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="recent_orders-544"><a href="#recent_orders-544"><span class="linenos">544</span></a><span class="k">def</span><span class="w"> </span><span class="nf">recent_orders</span><span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">order_id</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+</span><span id="recent_orders-545"><a href="#recent_orders-545"><span class="linenos">545</span></a><span class="w">    </span><span class="sd">"""Return only this account's orders within the past calendar month.</span>
+</span><span id="recent_orders-546"><a href="#recent_orders-546"><span class="linenos">546</span></a>
+</span><span id="recent_orders-547"><a href="#recent_orders-547"><span class="linenos">547</span></a><span class="sd">    Covers both web orders and orders a cashier rang up while the account was</span>
+</span><span id="recent_orders-548"><a href="#recent_orders-548"><span class="linenos">548</span></a><span class="sd">    attached; the receipt's ``source`` field distinguishes them.</span>
+</span><span id="recent_orders-549"><a href="#recent_orders-549"><span class="linenos">549</span></a>
+</span><span id="recent_orders-550"><a href="#recent_orders-550"><span class="linenos">550</span></a><span class="sd">    Args:</span>
+</span><span id="recent_orders-551"><a href="#recent_orders-551"><span class="linenos">551</span></a><span class="sd">        customer_id (int): Customer identifier; orders belonging to other</span>
+</span><span id="recent_orders-552"><a href="#recent_orders-552"><span class="linenos">552</span></a><span class="sd">            accounts are never returned.</span>
+</span><span id="recent_orders-553"><a href="#recent_orders-553"><span class="linenos">553</span></a><span class="sd">        order_id (int | None): Restrict the result to a single order, used by</span>
+</span><span id="recent_orders-554"><a href="#recent_orders-554"><span class="linenos">554</span></a><span class="sd">            the reorder flow.</span>
+</span><span id="recent_orders-555"><a href="#recent_orders-555"><span class="linenos">555</span></a>
+</span><span id="recent_orders-556"><a href="#recent_orders-556"><span class="linenos">556</span></a><span class="sd">    Returns:</span>
+</span><span id="recent_orders-557"><a href="#recent_orders-557"><span class="linenos">557</span></a><span class="sd">        list[dict]: Newest-first entries with order_id, an ISO "placed_at"</span>
+</span><span id="recent_orders-558"><a href="#recent_orders-558"><span class="linenos">558</span></a><span class="sd">        timestamp, and the stored receipt.</span>
+</span><span id="recent_orders-559"><a href="#recent_orders-559"><span class="linenos">559</span></a><span class="sd">    """</span>
+</span><span id="recent_orders-560"><a href="#recent_orders-560"><span class="linenos">560</span></a>    <span class="k">with</span> <span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">conn</span><span class="p">:</span>
+</span><span id="recent_orders-561"><a href="#recent_orders-561"><span class="linenos">561</span></a>        <span class="n">rows</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span><span id="recent_orders-562"><a href="#recent_orders-562"><span class="linenos">562</span></a><span class="w">            </span><span class="sd">"""SELECT w.order_id, o.OrderDate AS date,</span>
+</span><span id="recent_orders-563"><a href="#recent_orders-563"><span class="linenos">563</span></a><span class="sd">                o.OrderTime AS time, w.receipt</span>
+</span><span id="recent_orders-564"><a href="#recent_orders-564"><span class="linenos">564</span></a><span class="sd">            FROM customer_web_order w JOIN Orders o ON o.OrderID=w.order_id</span>
+</span><span id="recent_orders-565"><a href="#recent_orders-565"><span class="linenos">565</span></a><span class="sd">            WHERE w.customer_id=%s</span>
+</span><span id="recent_orders-566"><a href="#recent_orders-566"><span class="linenos">566</span></a><span class="sd">              AND o.OrderDate + o.OrderTime &gt;= CURRENT_TIMESTAMP - INTERVAL '1 month'</span>
+</span><span id="recent_orders-567"><a href="#recent_orders-567"><span class="linenos">567</span></a><span class="sd">              AND o.OrderDate + o.OrderTime &lt;= CURRENT_TIMESTAMP</span>
+</span><span id="recent_orders-568"><a href="#recent_orders-568"><span class="linenos">568</span></a><span class="sd">              AND (%s::integer IS NULL OR w.order_id=%s)</span>
+</span><span id="recent_orders-569"><a href="#recent_orders-569"><span class="linenos">569</span></a><span class="sd">            ORDER BY o.OrderDate DESC, o.OrderTime DESC, w.order_id DESC"""</span><span class="p">,</span>
+</span><span id="recent_orders-570"><a href="#recent_orders-570"><span class="linenos">570</span></a>            <span class="p">(</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">order_id</span><span class="p">,</span> <span class="n">order_id</span><span class="p">),</span>
+</span><span id="recent_orders-571"><a href="#recent_orders-571"><span class="linenos">571</span></a>        <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+</span><span id="recent_orders-572"><a href="#recent_orders-572"><span class="linenos">572</span></a>    <span class="k">return</span> <span class="p">[</span>
+</span><span id="recent_orders-573"><a href="#recent_orders-573"><span class="linenos">573</span></a>        <span class="p">{</span>
+</span><span id="recent_orders-574"><a href="#recent_orders-574"><span class="linenos">574</span></a>            <span class="s2">"order_id"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"order_id"</span><span class="p">],</span>
+</span><span id="recent_orders-575"><a href="#recent_orders-575"><span class="linenos">575</span></a>            <span class="s2">"placed_at"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'date'</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">T</span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'time'</span><span class="p">]</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="recent_orders-576"><a href="#recent_orders-576"><span class="linenos">576</span></a>            <span class="s2">"receipt"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"receipt"</span><span class="p">],</span>
+</span><span id="recent_orders-577"><a href="#recent_orders-577"><span class="linenos">577</span></a>        <span class="p">}</span>
+</span><span id="recent_orders-578"><a href="#recent_orders-578"><span class="linenos">578</span></a>        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span>
+</span><span id="recent_orders-579"><a href="#recent_orders-579"><span class="linenos">579</span></a>    <span class="p">]</span>
 </span></pre></div>
 
 
-            <div class="docstring"><p>Return only this account's web orders within the past calendar month.</p>
+            <div class="docstring"><p>Return only this account's orders within the past calendar month.</p>
+
+<p>Covers both web orders and orders a cashier rang up while the account was
+attached; the receipt's <code>source</code> field distinguishes them.</p>
 
 <h6 id="arguments">Arguments:</h6>
 

@@ -444,7 +444,22 @@ def checkout(
 def save_order_receipt(
     conn, customer_id, checkout_key, browser_key, receipt, points_earned
 ):
-    """Store a receipt and its account association inside the order transaction."""
+    """Store a receipt and its account association inside the order transaction.
+
+    Shared by the customer app and the staff cashier so that orders placed at the
+    register appear in the customer's Previous orders alongside web orders.
+
+    Args:
+        conn: Open database connection inside the order's transaction.
+        customer_id (int): Rewards account the order belongs to.
+        checkout_key (str): Idempotency key identifying this checkout attempt.
+        browser_key (str): Browser identifier bound to the checkout session.
+        receipt (dict): Receipt document (lines, totals, rewards) stored as JSONB;
+            its ``order_id`` is used as the order reference.
+        points_earned (int): Loyalty points awarded for the order.
+
+    Side effects: inserts one row into ``customer_web_order``.
+    """
     conn.execute(
         """INSERT INTO customer_web_order
         (order_id, customer_id, checkout_key, browser_key, receipt, points_earned)
@@ -527,6 +542,9 @@ def account(customer_id):
 
 def recent_orders(customer_id, order_id=None):
     """Return only this account's orders within the past calendar month.
+
+    Covers both web orders and orders a cashier rang up while the account was
+    attached; the receipt's ``source`` field distinguishes them.
 
     Args:
         customer_id (int): Customer identifier; orders belonging to other

@@ -1035,7 +1035,9 @@ let historyRevision = 0;
  * Load recent account orders and offer validated reordering.
  * Fetches /api/orders and renders each receipt with a reorder button that
  * restores the cart via /api/orders/:id/reorder after re-checking prices and
- * availability. A revision counter discards stale responses after sign-out.
+ * availability. Receipts with source 'cashier' (rang up at the register while
+ * the account was attached) are labeled "In-store purchase". A revision counter
+ * discards stale responses after sign-out.
  * @returns {Promise<void>}
  */
 async function loadHistory() {

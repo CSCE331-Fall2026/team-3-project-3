@@ -758,7 +758,24 @@ def validate_cart(lines, conn=None):
 
 
 def reward_terms(line):
-    """Return the point cost and base-price discount for one eligible ticket line."""
+    """Return the point cost and base-price discount for one eligible ticket line.
+
+    Only single-quantity meals (bowl, plate, or bigger plate) with selections can
+    be redeemed. The line's stored price is recomputed from current menu data so a
+    stale or edited ticket cannot be redeemed at an outdated price.
+
+    Args:
+        line (dict): Cart line with ``menu_item_id``, ``qty``, ``selections``, and
+            ``price``.
+
+    Returns:
+        dict: ``points`` (redemption cost of the base item) and ``discount`` (the
+        base meal price covered by points; extras stay charged).
+
+    Raises:
+        DBError: If the line is not a redeemable meal, a selection was removed from
+            the menu, or the meal's price changed since it was added to the ticket.
+    """
     item = active_menu_item(line["menu_item_id"])
     points = rewards.redemption_cost(item["name"])
     if not points or line["qty"] != 1 or not line["selections"]:
@@ -780,7 +797,20 @@ def reward_terms(line):
 
 
 def reward_customer(email):
-    """Resolve a unique email to a rewards account ID."""
+    """Resolve a unique email to a rewards account ID.
+
+    The match is case-insensitive and ignores surrounding whitespace. At most two
+    rows are read, just enough to detect an ambiguous match.
+
+    Args:
+        email (str): Customer email as entered by the cashier.
+
+    Returns:
+        int: The matching ``customer_id``.
+
+    Raises:
+        DBError: If the email matches zero accounts or more than one.
+    """
     customers = query(
         "SELECT customer_id FROM customer WHERE lower(trim(email)) = lower(%s) LIMIT 2",
         (email,),
@@ -791,7 +821,19 @@ def reward_customer(email):
 
 
 def check_reward_balance(customer_id, points):
-    """Check that the attached account can cover the selected reward."""
+    """Check that the attached account can cover the selected reward.
+
+    This is the apply-time check shown to the cashier; the authoritative spend
+    happens again inside the checkout transaction via ``rewards.spend``.
+
+    Args:
+        customer_id (int): Attached rewards account.
+        points (int): Point cost of the selected meal.
+
+    Raises:
+        DBError: If the account no longer exists or its balance is below
+            ``points``; the message states both amounts.
+    """
     balance = rewards.balance(get_conn(), customer_id)
     if balance is None:
         raise DBError("The attached rewards account no longer exists.")
@@ -802,7 +844,15 @@ def check_reward_balance(customer_id, points):
 
 
 def ticket_item_names(lines):
-    """Look up the names of all ticket items and meal selections."""
+    """Look up the names of all ticket items and meal selections.
+
+    Args:
+        lines (list[dict]): Cart lines with ``menu_item_id`` and ``selections``.
+
+    Returns:
+        dict: Mapping of menu item ID to name for every item referenced by the
+        ticket; empty when the ticket has no lines.
+    """
     ids = sorted({item_id for line in lines for item_id in _components(line)})
     if not ids:
         return {}
@@ -816,7 +866,26 @@ def ticket_item_names(lines):
 
 
 def cashier_receipt(order_id, lines, total, subtotal, redemption, reward):
-    """Capture the items, paid totals, and rewards as shown in Previous orders."""
+    """Capture the items, paid totals, and rewards as shown in Previous orders.
+
+    Builds the same receipt shape the customer app stores for web orders, marked
+    with ``source: "cashier"`` so the history page can tell them apart. Redeemed
+    lines carry the discounted price plus ``redeemed``/``points_cost`` markers.
+
+    Args:
+        order_id (int): The newly assigned ``OrderID``.
+        lines (list[dict]): Ticket lines with ``key``, ``menu_item_id``, ``qty``,
+            ``selections``, and ``price``.
+        total (float): Final charged total including tax.
+        subtotal (float): Paid pre-tax subtotal after any reward discount.
+        redemption (dict | None): Applied reward with ``key``, ``points``, and
+            ``discount``, or ``None``.
+        reward (dict): Rewards summary (for example points earned) to embed under
+            ``rewards``.
+
+    Returns:
+        dict: The receipt document stored in ``customer_web_order``.
+    """
     names = ticket_item_names(lines)
     receipt_lines = []
     for line in lines:
@@ -873,12 +942,19 @@ def checkout(
         tuple: The newly assigned ``OrderID`` and the points earned.
 
     Raises:
-        DBError: If cart validation fails or inventory changed concurrently, rolling
-            back the entire order.
+        DBError: If cart validation fails, inventory changed concurrently, the
+            reward no longer matches the ticket, the account cannot cover the
+            points, or the ticket was already checked out under a different
+            account; the whole order rolls back.
 
     Side effects: inserts the order, its ticket lines, and meal-selection rows;
-        decrements ``Inventory.Quantity`` for every consumed ingredient; all inside a
-        single transaction.
+        decrements ``Inventory.Quantity`` for every consumed ingredient; spends
+        the redemption's points and awards points on the paid subtotal when an
+        account is attached; stores a receipt row in ``customer_web_order`` so the
+        ticket appears in the customer's Previous orders. Retried submissions of
+        the same ticket (identified by a ``uuid5`` of ``browser_key`` and the
+        line keys) return the original order instead of double-charging. All of
+        this happens inside a single transaction.
     """
     with transaction() as conn:
         conn.execute("LOCK TABLE MenuItem, MenuItemInventory IN SHARE MODE")
