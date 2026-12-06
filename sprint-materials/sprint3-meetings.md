@@ -1,7 +1,7 @@
 # Sprint 3 — Meeting Minutes
 
 > Project manager: update this file after every meeting. Keep entries brief — detailed progress lives on the GitHub Projects board.
-**Goal:** Expand to authenticated customer self-ordering during service hours and deliver a first working version of our novel feature, [NOVEL FEATURE NAME], so User Study 2 can gather real customer feedback. *(Teams of 5: kitchen staff can view live inventory.)*
+**Goal:** Ship the final product: refine the customer rewards program and all interfaces based on User Study 2 feedback, round out the manager reporting tools, and harden accessibility, performance, and stability. Outcome: final deployed MVP with polished workflows for every user type (customer, cashier, manager, kitchen staff).
 ______________________________________________________________________
 
 ## Meeting 1 — Sprint Planning
@@ -24,7 +24,7 @@ vishanth need to have a way to store email in db - story 6
 **Blockers raised:**
 
 
-## Meeting 2 — Sprint Planning
+## Meeting 2 — Sprint standup
 
 - **Date/time:** 2026-12-01, ~20 minutes
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
@@ -40,7 +40,7 @@ frontend waiting patiently
 jp waiting on db to get emails/acc setup
 backend without blockers
 
-## Meeting 3 — Sprint Planning
+## Meeting 3 — Sprint standup
 
 - **Date/time:** 2026-12-01, ~20 minutes
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
@@ -53,6 +53,58 @@ business as usual
 
 
 **Blockers raised:**
+
+## Meeting 4 — Sprint standup
+
+- **Date/time:** 2026-12-02, ~21 minutes
+- **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
+- **Absent:** Null
+
+**Decisions made and progress:**
+backend finished the db management for emails
+frontend just needs to add sign in feature from cashier for entering in customer emails
+
+
+**Blockers raised:**
+
+## Meeting 5 — Sprint retrospective
+
+- **Date/time:** 2026-12-04, ~14 minutes
+- **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
+- **Absent:** Null
+
+**Burn-up chart:** snapshot uploaded to `/sprint-materials/sprint3-burn-up.jpg`
+
+**Sprint velocity**
+
+- Story points planned: 13
+- Story points completed: 11 (Stories 1, 3, 4, 5, 6, 7 done and deployed; Story 2 carried over)
+- Reflection (were we over/under-committed? why?):
+  We were close to fully committed. Six of seven stories shipped, but Story 2
+  (cashiers logging customers in) depended on the email storage backend, which
+  only landed mid-sprint, so the front-end piece did not get finished in time.
+  The miss was a dependency problem more than an estimation problem.
+
+**What went well:**
+
+- customer email storage dropped into the db without breaking existing ordering (vishanth)
+- stories were split clearly from day one, everyone knew what they owned (shakir, jp)
+- editable menu items came together cleanly on the manager side (madelyn)
+- switch mode button ended up covering more pages than the story asked for (max)
+- render deployment stayed reliable the whole sprint, pushes just worked (max)
+- kitchen restock report was fast because we reused the manager view (vishanth)
+
+**What didn't go well:**
+
+- we duplicated effort, five copies of the same restock issue ended up on the board (jp)
+- story scope stayed fuzzy until late, especially what story 2 actually required (shakir)
+- menu item editing surfaced recipe edge cases we had not planned for (madelyn)
+- finals week squeezed most of the work into the last couple of days
+- deploying happened at the very end of the sprint, no buffer for user feedback (max)
+- story 2 is still open because the backend email work it needed arrived too late (max)
+
+
+______________________________________________________________________
 
 
 
