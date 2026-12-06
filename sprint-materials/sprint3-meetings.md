@@ -42,7 +42,7 @@ backend without blockers
 
 ## Meeting 3 — Sprint standup
 
-- **Date/time:** 2026-12-01, ~20 minutes
+- **Date/time:** 2026-12-02, ~20 minutes
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** Null
 
@@ -56,7 +56,7 @@ business as usual
 
 ## Meeting 4 — Sprint standup
 
-- **Date/time:** 2026-12-02, ~21 minutes
+- **Date/time:** 2026-12-03, ~21 minutes
 - **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
 - **Absent:** Null
 
@@ -78,12 +78,12 @@ frontend just needs to add sign in feature from cashier for entering in customer
 **Sprint velocity**
 
 - Story points planned: 13
-- Story points completed: 11 (Stories 1, 3, 4, 5, 6, 7 done and deployed; Story 2 carried over)
+- Story points completed: 13 (all seven stories done and deployed; Story 2 landed on the final day)
 - Reflection (were we over/under-committed? why?):
-  We were close to fully committed. Six of seven stories shipped, but Story 2
+  We were fully committed and finished everything, but only just. Story 2
   (cashiers logging customers in) depended on the email storage backend, which
-  only landed mid-sprint, so the front-end piece did not get finished in time.
-  The miss was a dependency problem more than an estimation problem.
+  only landed mid-sprint, so the front-end piece shipped on the last day.
+  The risk was a dependency problem more than an estimation problem.
 
 **What went well:**
 
@@ -101,7 +101,14 @@ frontend just needs to add sign in feature from cashier for entering in customer
 - menu item editing surfaced recipe edge cases we had not planned for (madelyn)
 - finals week squeezed most of the work into the last couple of days
 - deploying happened at the very end of the sprint, no buffer for user feedback (max)
-- story 2 is still open because the backend email work it needed arrived too late (max)
+- story 2 only landed on the last day because the backend email work it needed arrived late (max)
+
+**Action items to adjust future sprints:**
+
+- Write each story's acceptance criteria on the card at planning so scope is not negotiated mid-sprint
+- Start stories with backend dependencies first so the front end is never blocked waiting on the db
+- One issue per story on the board; close duplicates at creation instead of letting them pile up
+- Keep some buffer before the sprint ends for deployment and a last round of user feedback
 
 
 ______________________________________________________________________
