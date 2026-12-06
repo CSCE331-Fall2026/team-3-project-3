@@ -1,5 +1,13 @@
 # AI Use Disclosure
 
+## Code documentation site (Copilot CLI)
+
+At the user's request, Copilot CLI expanded every module, class, and function docstring across the maintained Python sources to Google style (purpose, parameters, return values, raised errors, and side effects) and added JSDoc file overviews and per-function blocks to `customer.js` and `staff.js`. It added `docs/regenerate-docs.sh`, which rebuilds the API site into `docs/api/` with pdoc (Python) and the jsdoc npm package (browser scripts), and published the site with GitHub Pages. Only comments and docstrings were changed; the user verified edits were documentation-only via compile checks and an AST docstring-coverage scan, and no secrets appear in the generated site. Copilot CLI later extended the same documentation to the cashier rewards redemption and shared order-history commits.
+
+## Sprint 3 retrospective wording (Copilot CLI)
+
+At the user's request, Copilot CLI rephrased the sprint 3 retrospective bullets in `sprint-materials/sprint3-meetings.md`, keeping the team's sentiments and attributions, and replaced outdated items (Neon migration, image collection, the sprint 1 story swap) with sprint 3 events drawn from the meeting notes, commit history, and the issue tracker. The user reviewed and edited the result before committing.
+
 ## Manager accessibility changes (Copilot in VS Code)
 
 At the user's request, Copilot in VS Code updated the manager Inventory, Menu, Order History, and Reports templates to address the WAVE findings shown by the user. Changes include accessible names for editable quantity and price fields, non-empty table headers, first-level page headings, a non-empty order dialog heading, and labeled GET buttons in Reports that preserve query parameters. Copilot added focused template assertions. The user manually checked all four manager pages and confirmed the inventory/report behavior. The attempted staff test run skipped all 18 tests because no disposable test database was configured; template rendering and Git whitespace checks passed.

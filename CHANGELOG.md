@@ -1,5 +1,21 @@
 # Changelog
 
+## Cashier rewards and shared order history
+
+- Cashiers can attach a customer's rewards account by email, view its balance, and redeem points for a bowl, plate, or bigger plate at the register; extras stay charged, and the account detaches when the order completes.
+- Redemption terms are re-validated inside the checkout transaction, and linked tickets are idempotent: a retried submission returns the original order instead of double-charging.
+- Orders rang up by a cashier while an account is attached appear in the customer's Previous orders alongside web orders, labeled as in-store purchases.
+
+## Manager menu editing, kitchen restock, and switch mode
+
+- Managers can edit existing menu items (price, classification, and recipe) in place from the Menu page.
+- Kitchen staff get their own restock report at `/kitchen/restock`, reusing the manager's low-inventory view.
+- The cashier's switch-mode control now lists every page the signed-in staff member can open.
+
+## Code documentation
+
+- Added Google-style docstrings and JSDoc blocks covering every maintained Python module, class, and function and the browser scripts, generated the API site into `docs/api/` with pdoc and JSDoc, and published it (see README). `docs/regenerate-docs.sh` rebuilds the site.
+
 ## Manager accessibility
 
 - Added accessible labels for inventory quantities and menu prices, meaningful table headers, first-level page headings, and a non-empty order dialog heading.
