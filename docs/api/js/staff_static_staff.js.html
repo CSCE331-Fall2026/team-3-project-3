@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: staff/static/staff.js</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: staff/static/staff.js</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * @file Staff and manager page helpers for the Panda Express web interface.
+ * Small client-side helpers that replace the Swing dialogs and table state:
+ * alert/confirm prompts, dirty-row tracking on editable inventory and menu
+ * price tables, reactivate-form detail display, and the order history popup.
+ */
+
+(function() {
+  let leaving = false;
+
+  // Buttons that only show a message ("Inventory view is manager only.")
+  document.querySelectorAll("[data-alert]").forEach((el) =>
+    el.addEventListener("click", () => alert(el.dataset.alert)));
+
+  // Links that need a yes/no first
+  document.querySelectorAll("[data-confirm-link]").forEach((el) =>
+    el.addEventListener("click", (e) => {
+      if (!confirm(el.dataset.confirmLink)) e.preventDefault();
+    }));
+
+  // --- Editable tables (Inventory amounts / Menu prices) -------------------
+  const editForm = document.querySelector("form[data-editable]");
+  /**
+   * Count edited rows in the current table.
+   * @returns {number} Number of rows marked dirty, or 0 when the page has no editable table.
+   */
+  const dirtyCount = () =>
+    editForm ? editForm.querySelectorAll("tr.dirty").length : 0;
+
+  if (editForm) {
+    const label = editForm.querySelector(".unsaved-label");
+    const total = editForm.querySelectorAll("tr[data-row]").length;
+    /**
+     * Update the table status to reflect unsaved edits.
+     * Shows the dirty-row count (flagged as an error) or the total row count.
+     */
+    const refresh = () => {
+      const n = dirtyCount();
+      label.textContent = n ? `${n} unsaved change${n === 1 ? "" : "s"}` :
+        `${total} ${editForm.dataset.noun}`;
+      label.classList.toggle("error", n > 0);
+      label.classList.toggle("muted", n === 0);
+    };
+    editForm.querySelectorAll("tr[data-row]").forEach((row) => {
+      const input = row.querySelector("input[type=number]");
+      const orig = row.querySelector("input[name^=orig_]").value;
+      input.addEventListener("input", () => {
+        const v = parseFloat(input.value);
+        const dirty = !Number.isNaN(v) &amp;&amp; v.toFixed(2) !== orig;
+        row.classList.toggle("dirty", dirty);
+        row.querySelector(".unsaved-cell").textContent = dirty ? "unsaved" : "";
+        refresh();
+      });
+    });
+    editForm.addEventListener("submit", (e) => {
+      const n = dirtyCount();
+      const msg = editForm.dataset.confirmSave;
+      if (n &amp;&amp; msg &amp;&amp; !confirm(msg.replace("{n}", n))) {
+        e.preventDefault();
+        return;
+      }
+      leaving = true;
+    });
+    // "Refresh" discards unsaved edits
+    editForm.querySelectorAll("a.btn").forEach((a) =>
+      a.addEventListener("click", (e) => {
+        if (dirtyCount() &amp;&amp; !confirm("Discard unsaved changes?")) e.preventDefault();
+        else leaving = true;
+      }));
+    window.addEventListener("beforeunload", (e) => {
+      if (!leaving &amp;&amp; dirtyCount()) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
+  }
+
+  // Forms that need a yes/no first (checkout, discontinue)
+  document.querySelectorAll("form[data-confirm]").forEach((f) =>
+    f.addEventListener("submit", (e) => {
+      let msg = f.dataset.confirm;
+      if (dirtyCount()) msg += "\n\nYour unsaved changes will be discarded.";
+      if (!confirm(msg)) e.preventDefault();
+      else leaving = true;
+    }));
+
+  // --- Reactivate: show preserved details of the selected item -------------
+  const reForm = document.getElementById("reactivate-form");
+  if (reForm) {
+    const sel = reForm.querySelector("#item_id");
+    const qty = reForm.querySelector("#quantity");
+    /**
+     * Show the selected inventory ingredient's preserved unit, threshold, and shelf life.
+     * Copies the selected option's data attributes into the read-only detail fields.
+     */
+    const show = () => {
+      const o = sel.selectedOptions[0];
+      document.getElementById("r-unit").textContent = o.dataset.unit;
+      document.getElementById("r-threshold").textContent = o.dataset.threshold;
+      document.getElementById("r-shelf").textContent = `${o.dataset.shelf} days`;
+    };
+    sel.addEventListener("change", () => {
+      show();
+      qty.value = "";
+    });
+    show();
+    reForm.addEventListener("submit", (e) => {
+      const o = sel.selectedOptions[0];
+      if (qty.value === "") return; // server reports the validation error
+      if (!confirm(
+          `Reactivate "${o.text}" with a starting quantity of ${qty.value} ${o.dataset.unit}?`
+          ))
+        e.preventDefault();
+    });
+  }
+
+  // --- Order history: item popup -------------------------------------------
+  const dialog = document.getElementById("order-dialog");
+  if (dialog) {
+    /**
+     * Load order details and open the history dialog.
+     * Fetches /manager/orders/:id.json and fills the item table; alerts on failure.
+     * @param {string} id - Order ID from the clicked row's data attribute.
+     * @returns {Promise&lt;void>}
+     */
+    const open = async (id) => {
+      const res = await fetch(`/manager/orders/${id}.json`);
+      const data = await res.json();
+      if (!res.ok) {
+        alert("Error loading order items: " + data.error);
+        return;
+      }
+      document.getElementById("order-title").textContent = `Order #${id} Items`;
+      const body = document.getElementById("order-items");
+      body.replaceChildren(...data.items.map((it) => {
+        const tr = document.createElement("tr");
+        for (const [v, cls] of [
+            [it.name, ""],
+            [it.qty, "num"],
+            [it.selections, ""]
+          ]) {
+          const td = document.createElement("td");
+          td.textContent = v ?? "";
+          if (cls) td.className = cls;
+          tr.append(td);
+        }
+        return tr;
+      }));
+      document.getElementById("order-empty").hidden = data.items.length > 0;
+      dialog.showModal();
+    };
+    document.querySelectorAll("tr[data-order]").forEach((tr) => {
+      tr.addEventListener("click", () => open(tr.dataset.order));
+      tr.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") open(tr.dataset.order);
+      });
+    });
+  }
+})();
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#$">$</a></li><li><a href="global.html#addLine">addLine</a></li><li><a href="global.html#api">api</a></li><li><a href="global.html#buildMeal">buildMeal</a></li><li><a href="global.html#currency">currency</a></li><li><a href="global.html#editMeal">editMeal</a></li><li><a href="global.html#formatPoints">formatPoints</a></li><li><a href="global.html#itemDetails">itemDetails</a></li><li><a href="global.html#linePoints">linePoints</a></li><li><a href="global.html#loadHistory">loadHistory</a></li><li><a href="global.html#loadIdentity">loadIdentity</a></li><li><a href="global.html#loadMenu">loadMenu</a></li><li><a href="global.html#mealChoice">mealChoice</a></li><li><a href="global.html#node">node</a></li><li><a href="global.html#nutritionFacts">nutritionFacts</a></li><li><a href="global.html#paymentInputs">paymentInputs</a></li><li><a href="global.html#persist">persist</a></li><li><a href="global.html#photo">photo</a></li><li><a href="global.html#pointsAvailable">pointsAvailable</a></li><li><a href="global.html#pointsFor">pointsFor</a></li><li><a href="global.html#renderAllergens">renderAllergens</a></li><li><a href="global.html#renderCart">renderCart</a></li><li><a href="global.html#renderMealNutrition">renderMealNutrition</a></li><li><a href="global.html#renderMenu">renderMenu</a></li><li><a href="global.html#renderPointsEstimate">renderPointsEstimate</a></li><li><a href="global.html#renderRedeem">renderRedeem</a></li><li><a href="global.html#renderRewards">renderRewards</a></li><li><a href="global.html#saved">saved</a></li><li><a href="global.html#showPaymentChoice">showPaymentChoice</a></li><li><a href="global.html#showWelcome">showWelcome</a></li><li><a href="global.html#title">title</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Sun Dec 06 2026 12:15:35 GMT-0600 (Central Standard Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

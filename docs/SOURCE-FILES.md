@@ -2,6 +2,8 @@
 
 Maintained source files reviewed against [the style guide](../STYLE-GUIDE.md). Generated Javadoc under `src/team-3-project-1/docs/`, binaries, dependencies, and data assets are excluded.
 
+Auto-generated API documentation (pdoc for Python, JSDoc for JavaScript) is built into `docs/api/` by [`regenerate-docs.sh`](regenerate-docs.sh); do not edit `docs/api/` by hand.
+
 | File                                                                                                                            | Purpose                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | [generate_customer_data.py](../generate_customer_data.py)                                                                       | Generate SQL to insert 10 fictional customers into the customer table.                     |

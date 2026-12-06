@@ -1,4 +1,11 @@
-"""Generate SQL to insert 10 fictional customers into the customer table."""
+"""Generate SQL to insert 10 fictional customers into the customer table.
+
+The printed script assigns IDs after the current maximum ``customer_id`` so
+it can be re-run without colliding with existing rows. Names are fictional,
+phones use the reserved 202-555-01xx range, and loyalty points are random.
+The SQL is printed to standard output and is not executed; pipe it into a
+database client to apply it.
+"""
 
 import random
 
@@ -31,12 +38,29 @@ LAST_NAMES = (
 
 
 def sql_string(value: str) -> str:
-    """Escape a value as a SQL string literal."""
+    """Escape a value as a SQL string literal.
+
+    Args:
+        value (str): The text to embed in generated SQL.
+
+    Returns:
+        str: The value wrapped in single quotes with embedded single quotes
+        doubled, safe to concatenate into a SQL statement.
+    """
     return "'" + value.replace("'", "''") + "'"
 
 
 def main() -> None:
-    """Print the generated customer SQL to standard output."""
+    """Print the generated customer SQL to standard output.
+
+    Builds every first/last name combination, shuffles them, and emits one
+    transaction inserting ``CUSTOMER_COUNT`` rows whose IDs continue after the
+    table's current maximum. The statement is printed only; no database
+    connection is opened.
+
+    Side effects:
+        Writes the SQL script to standard output.
+    """
     names = [f"{first} {last}" for first in FIRST_NAMES for last in LAST_NAMES]
     random.shuffle(names)
 

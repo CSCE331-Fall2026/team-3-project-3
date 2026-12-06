@@ -1,4 +1,10 @@
-"""Cashier and manager pages (Flask port of the Java CashierGUI / ManagerGUI)."""
+"""Cashier and manager pages (Flask port of the Java CashierGUI / ManagerGUI).
+
+Defines the ``staff`` blueprint: the mode-select screen, the PIN-gated manager login,
+the session-cookie-backed cashier ticket flow, editable manager inventory/menu tables,
+and the sales, usage, restock, profit-margin, and X-report pages. All database access
+goes through ``src.staff.db`` and is torn down after each request.
+"""
 
 import hmac
 import math
@@ -45,26 +51,58 @@ DB_ERRORS = (DBError, psycopg.Error)
 
 @bp.app_template_filter("money")
 def money(v):
-    """Round a monetary value to cents."""
+    """Round a monetary value to cents.
+
+    Jinja filter that renders negative amounts with a leading ``-$`` (for example
+    refund-style report rows).
+
+    Args:
+        v (float | None): Amount in dollars; ``None`` is treated as zero.
+
+    Returns:
+        str: Formatted currency text such as ``$1,234.56`` or ``-$2.00``.
+    """
     v = v or 0
     return f"-${-v:,.2f}" if v < 0 else f"${v:,.2f}"
 
 
 @bp.app_template_filter("num")
 def num(v):
-    """Format a number for staff table display."""
+    """Format a number for staff table display.
+
+    Args:
+        v (float | None): Quantity or amount; ``None`` is treated as zero.
+
+    Returns:
+        str: The value with thousands separators and two decimal places.
+    """
     return f"{(v or 0):,.2f}"
 
 
 @bp.app_template_filter("pct")
 def pct(v):
-    """Format a percentage for staff report display."""
+    """Format a percentage for staff report display.
+
+    Args:
+        v (float | None): Percentage value, or ``None`` when undefined (for example
+            zero revenue).
+
+    Returns:
+        str: One-decimal percentage text, or ``"--"`` when ``v`` is ``None``.
+    """
     return "--" if v is None else f"{v:.1f}%"
 
 
 @bp.errorhandler(DBUnavailable)
 def db_unavailable(_exc):
-    """Render a safe error page for an unavailable staff database."""
+    """Render a safe error page for an unavailable staff database.
+
+    Args:
+        _exc (DBUnavailable): The raised exception; only its type matters.
+
+    Returns:
+        tuple: Rendered ``staff/error.html`` template with HTTP status 503.
+    """
     return render_template(
         "staff/error.html",
         title="Can't reach the database",
@@ -73,7 +111,13 @@ def db_unavailable(_exc):
 
 
 def today():
-    """Return the current date in the restaurant timezone."""
+    """Return the current date in the restaurant timezone.
+
+    Report defaults use the configured store timezone rather than server-local time.
+
+    Returns:
+        date: Today's date in ``customer_db.timezone_name()``.
+    """
     return datetime.now(ZoneInfo(customer_db.timezone_name())).date()
 
 
@@ -84,13 +128,29 @@ def today():
 
 @bp.route("/staff")
 def mode_select():
-    """Render the page linking customer, cashier, and manager interfaces."""
+    """Render the page linking customer, cashier, and manager interfaces.
+
+    Returns:
+        str: Rendered ``staff/mode_select.html``.
+    """
     return render_template("staff/mode_select.html")
 
 
 @bp.route("/manager/login", methods=["GET", "POST"])
 def manager_login():
-    """Validate the submitted manager PIN and open the manager session."""
+    """Validate the submitted manager PIN and open the manager session.
+
+    GET renders the PIN form. POST compares the submitted PIN against the configured
+    ``MANAGER_PIN`` in constant time; on success it flags the session as a manager,
+    discards any in-progress cashier cart, and redirects to the inventory page. A
+    wrong PIN re-renders the form with an error flash.
+
+    Returns:
+        str | Response: The PIN form, or a redirect to the manager inventory page.
+
+    Side effects: sets ``session["manager"]`` and clears ``session["staff_cart"]`` on
+        successful login.
+    """
     if request.method == "POST":
         if hmac.compare_digest(
             request.form.get("pin", ""), current_app.config["MANAGER_PIN"]
@@ -104,17 +164,36 @@ def manager_login():
 
 @bp.route("/manager/logout")
 def manager_logout():
-    """Clear manager authorization and return to mode selection."""
+    """Clear manager authorization and return to mode selection.
+
+    Returns:
+        Response: Redirect to the mode-select page.
+
+    Side effects: removes the ``manager`` flag from the session.
+    """
     session.pop("manager", None)
     return redirect(url_for(".mode_select"))
 
 
 def manager_required(view):
-    """Wrap a view so it requires an authenticated manager session."""
+    """Wrap a view so it requires an authenticated manager session.
+
+    Args:
+        view (Callable): The Flask view to protect.
+
+    Returns:
+        Callable: A decorator-produced wrapper that redirects non-manager sessions to
+            the PIN page and otherwise calls the view unchanged.
+    """
 
     @wraps(view)
     def wrapped(*args, **kwargs):
-        """Check manager authorization before invoking the protected view."""
+        """Check manager authorization before invoking the protected view.
+
+        Returns:
+            str | Response: A redirect to the PIN page when the session is not a
+                manager's, otherwise the wrapped view's response.
+        """
         if not session.get("manager"):
             return redirect(url_for(".manager_login"))
         return view(*args, **kwargs)
@@ -130,42 +209,95 @@ def manager_required(view):
 
 
 def base_name(name):
-    """'COCA-COLA - SMALL' -> 'COCA-COLA'; unchanged if there is no size suffix."""
+    """'COCA-COLA - SMALL' -> 'COCA-COLA'; unchanged if there is no size suffix.
+
+    Args:
+        name (str): Menu item name, optionally ending in ``" - <SIZE>"``.
+
+    Returns:
+        str: The name with a recognized size suffix stripped, used to group drinks.
+    """
     head, sep, suffix = name.rpartition(" - ")
     return head if sep and suffix in SIZES else name
 
 
 def size_label(name):
-    """Extract the drink size suffix for cashier display."""
+    """Extract the drink size suffix for cashier display.
+
+    Args:
+        name (str): Menu item name ending in a size suffix.
+
+    Returns:
+        str: Capitalized size label; the ``MEDDIUM`` typo in the data is shown as
+            ``Medium``.
+    """
     s = name.rpartition(" - ")[2]
     return ("MEDIUM" if s == "MEDDIUM" else s).capitalize()
 
 
 def cart():
-    """Return the current staff session cart."""
+    """Return the current staff session cart.
+
+    Returns:
+        list[dict]: The mutable cart line list stored in the session cookie.
+
+    Side effects: creates the ``staff_cart`` session list on first use.
+    """
     return session.setdefault("staff_cart", [])
 
 
 def find_line(key):
-    """Find a staff cart line by its unique key."""
+    """Find a staff cart line by its unique key.
+
+    Args:
+        key (int): Line key previously allocated by ``new_key``.
+
+    Returns:
+        dict | None: The matching cart line, or ``None`` when the key is unknown.
+    """
     return next((line for line in cart() if line["key"] == key), None)
 
 
 def new_key():
-    """Allocate a unique key for a new staff cart line."""
+    """Allocate a unique key for a new staff cart line.
+
+    Returns:
+        int: A per-session increasing line identifier.
+
+    Side effects: increments the ``staff_next_line`` counter stored in the session.
+    """
     session["staff_next_line"] = session.get("staff_next_line", 0) + 1
     return session["staff_next_line"]
 
 
 def cart_totals(lines):
-    """Calculate subtotal, tax, and total for staff ticket lines."""
+    """Calculate subtotal, tax, and total for staff ticket lines.
+
+    Args:
+        lines (list[dict]): Cart lines with ``price`` and ``qty``.
+
+    Returns:
+        dict: ``subtotal``, ``tax`` (at the shared customer ``TAX_RATE``), and
+            ``total``.
+    """
     sub = sum(line["price"] * line["qty"] for line in lines)
     tax = sub * float(customer_db.TAX_RATE)
     return {"subtotal": sub, "tax": tax, "total": sub + tax}
 
 
 def describe(lines):
-    """Ticket text for each line: 'PLATE / FRIED RICE / ORANGE CHICKEN'."""
+    """Ticket text for each line: 'PLATE / FRIED RICE / ORANGE CHICKEN'.
+
+    Looks up every referenced menu item name in one query so descriptions can be
+    rebuilt without storing names in the session cookie.
+
+    Args:
+        lines (list[dict]): Cart lines with ``menu_item_id`` and ``selections``.
+
+    Returns:
+        list[dict]: Copies of the lines with an added ``description`` joining the
+            base item and component names; unknown IDs fall back to ``#<id>``.
+    """
     ids = sorted(
         {i for line in lines for i in [line["menu_item_id"], *line["selections"]]}
     )
@@ -191,13 +323,33 @@ def describe(lines):
 
 
 def back_to_cashier(category=None, **args):
-    """Redirect to the cashier while preserving the selected category."""
+    """Redirect to the cashier while preserving the selected category.
+
+    Args:
+        category (str, optional): Category tab to show; defaults to the request's
+            ``category`` value or ``"Meals"``.
+        **args: Extra query parameters (for example ``drink``) to carry along.
+
+    Returns:
+        Response: Redirect to the cashier page.
+    """
     category = category or request.values.get("category", "Meals")
     return redirect(url_for(".cashier", category=category, **args))
 
 
 def render_cashier(category, **extra):
-    """Render the cashier with cart totals and category-specific data."""
+    """Render the cashier with cart totals and category-specific data.
+
+    If menu item names cannot be loaded, the page still renders with ``Item #<id>``
+    descriptions and an error flash instead of failing.
+
+    Args:
+        category (str): Active category tab.
+        **extra: Additional template context (tiles, meal picker, editor state).
+
+    Returns:
+        str: Rendered ``staff/cashier.html``.
+    """
     lines = cart()
     try:
         described = describe(lines)
@@ -217,7 +369,18 @@ def render_cashier(category, **extra):
 
 
 def add_line(line):
-    """Validates combined stock for the cart plus a new line, then adds it."""
+    """Validates combined stock for the cart plus a new line, then adds it.
+
+    Args:
+        line (dict): New cart line with ``key``, ``menu_item_id``, ``selections``,
+            ``qty``, and ``price``.
+
+    Raises:
+        DBError: If the ticket already has ``MAX_CART_LINES`` lines or the combined
+            cart fails stock validation.
+
+    Side effects: appends to the session cart and marks the session modified.
+    """
     lines = cart()
     if len(lines) >= MAX_CART_LINES:
         raise DBError(f"A ticket can have at most {MAX_CART_LINES} lines.")
@@ -228,7 +391,14 @@ def add_line(line):
 
 @bp.route("/cashier")
 def cashier():
-    """Show the cashier menu or the selected drink-size group."""
+    """Show the cashier menu or the selected drink-size group.
+
+    Reads the ``category`` and ``drink`` query parameters; drinks sharing a base name
+    collapse into one group tile, and choosing a group shows its sizes in size order.
+
+    Returns:
+        str: Rendered cashier page with the category's item and group tiles.
+    """
     category = request.args.get("category", "Meals")
     if category not in CATEGORIES:
         category = "Meals"
@@ -264,7 +434,16 @@ def cashier():
 
 @bp.route("/cashier/meal/<int:item_id>")
 def cashier_meal(item_id):
-    """Side/entree picker for a meal (replaces the Swing combo-box dialog)."""
+    """Side/entree picker for a meal (replaces the Swing combo-box dialog).
+
+    Args:
+        item_id (int): Menu item ID of the meal being customized.
+
+    Returns:
+        str | Response: The cashier page with side/entree slots for the meal, or a
+            redirect back to the cashier when the item is not a meal or cannot be
+            loaded.
+    """
     category = request.args.get("category", "Meals")
     try:
         item = db.active_menu_item(item_id)
@@ -283,7 +462,17 @@ def cashier_meal(item_id):
 
 @bp.route("/cashier/add", methods=["POST"])
 def cashier_add():
-    """Validate and add a standalone item or customized meal to the ticket."""
+    """Validate and add a standalone item or customized meal to the ticket.
+
+    For meals, every side/entree slot must be filled with an item still offered for
+    that slot; the combined cart is stock-validated before the line is added.
+
+    Returns:
+        Response: Redirect back to the cashier, keeping the selected drink group.
+
+    Side effects: appends a line to the session cart on success; flashes an error
+        otherwise.
+    """
     try:
         item = db.active_menu_item(int(request.form["menu_item_id"]))
         selections = []
@@ -314,7 +503,17 @@ def cashier_add():
 
 @bp.route("/cashier/remove/<int:key>", methods=["POST"])
 def cashier_remove(key):
-    """Remove the selected ticket line and save the updated staff cart."""
+    """Remove the selected ticket line and save the updated staff cart.
+
+    Args:
+        key (int): Key of the cart line to remove.
+
+    Returns:
+        Response: Redirect back to the cashier. Unknown keys are ignored.
+
+    Side effects: decrements the line's quantity, or removes it entirely at quantity
+        one, and marks the session modified.
+    """
     line = find_line(key)
     if line:
         if line["qty"] > 1:
@@ -327,7 +526,17 @@ def cashier_remove(key):
 
 @bp.route("/cashier/duplicate/<int:key>", methods=["POST"])
 def cashier_duplicate(key):
-    """Copies a ticket line (meal selections included) as a new line; stock is re-validated."""
+    """Copies a ticket line (meal selections included) as a new line; stock is re-validated.
+
+    Args:
+        key (int): Key of the cart line to copy.
+
+    Returns:
+        Response: Redirect back to the cashier.
+
+    Side effects: appends the copy to the session cart on success; flashes an error
+        when validation fails.
+    """
     line = find_line(key)
     if line:
         try:
@@ -340,7 +549,21 @@ def cashier_duplicate(key):
 
 
 def meal_editor(line, components):
-    """Data for editing a bowl/plate: names, kinds, standalone prices, and live price."""
+    """Data for editing a bowl/plate: names, kinds, standalone prices, and live price.
+
+    Args:
+        line (dict): Cart line being edited; its ``menu_item_id`` is the meal base.
+        components (list[int]): Menu item IDs currently chosen for the meal.
+
+    Returns:
+        dict: Editor context with the line, the meal record, side/entree ``options``,
+            per-component ``rows`` (extra components carry their surcharge),
+            ``kinds``, the computed ``price``, and the working ``components`` list.
+
+    Raises:
+        DBError: If the meal base is no longer active or a chosen component is no
+            longer available.
+    """
     meal = db.active_menu_item(line["menu_item_id"])
     options = {cat: db.meal_options(cat) for cat in ("Sides", "Entrees")}
     kinds = {o["id"]: cat for cat, opts in options.items() for o in opts}
@@ -375,7 +598,22 @@ def meal_editor(line, components):
 @bp.route("/cashier/edit/<int:key>", methods=["GET", "POST"])
 def cashier_edit(key):
     """Edit a bowl/plate in place: remove components (keeping at least one side and one
-    entree) or add extra sides/entrees at their standalone prices."""
+    entree) or add extra sides/entrees at their standalone prices.
+
+    GET shows the current selections; POST applies one ``op`` (``remove-<i>``,
+    ``add-Sides``/``add-Entrees``, or ``save``) and re-renders with the live price.
+    Saving re-validates stock for the whole cart before updating the line.
+
+    Args:
+        key (int): Key of the cart line being edited.
+
+    Returns:
+        str | Response: The cashier page with the meal editor, or a redirect back to
+            the cashier when the line is missing, not a meal, or saved successfully.
+
+    Side effects: on ``save`` replaces the line's selections and price in the session
+        cart and marks the session modified.
+    """
     category = request.values.get("category", "Meals")
     line = find_line(key)
     if line is None:
@@ -429,7 +667,18 @@ def cashier_edit(key):
 
 @bp.route("/cashier/checkout", methods=["POST"])
 def cashier_checkout():
-    """Validate and store the staff order before clearing its session cart."""
+    """Validate and store the staff order before clearing its session cart.
+
+    An empty ticket is rejected with a flash; otherwise the order total (subtotal plus
+    tax, rounded to cents) is written with the cart lines.
+
+    Returns:
+        Response: Redirect back to the cashier with a success or error flash.
+
+    Side effects: writes the order and decrements inventory (via ``db.checkout``),
+        then empties the session cart on success; on failure the cart is kept so the
+        cashier can retry.
+    """
     lines = cart()
     if not lines:
         flash("The order is empty.", "error")
@@ -454,7 +703,16 @@ def cashier_checkout():
 
 
 def parse_non_negative(text, integer=False):
-    """Parse a finite nonnegative number and optionally require an integer."""
+    """Parse a finite nonnegative number and optionally require an integer.
+
+    Args:
+        text (str | None): Raw form value.
+        integer (bool): When ``True``, parse as ``int`` instead of ``float``.
+
+    Returns:
+        int | float | None: The parsed value, or ``None`` when it is missing, not
+            numeric, negative, or non-finite.
+    """
     try:
         v = int(text.strip()) if integer else float(text.strip())
     except (ValueError, AttributeError):
@@ -465,7 +723,18 @@ def parse_non_negative(text, integer=False):
 
 
 def collect_changes(form):
-    """Reads value_<id> / orig_<id> pairs; returns ({id: new value}, error)."""
+    """Reads value_<id> / orig_<id> pairs; returns ({id: new value}, error).
+
+    Only values that differ from their submitted original are collected, so untouched
+    rows produce no updates. New values are rounded to cents before comparing.
+
+    Args:
+        form: The submitted form mapping (``request.form``).
+
+    Returns:
+        tuple: ``(changes, error)`` — a dict of row ID to new value plus an error
+            message (``None`` on success). On a parse failure, ``changes`` is ``None``.
+    """
     changes = {}
     for key, raw in form.items():
         if not key.startswith("value_"):
@@ -481,7 +750,15 @@ def collect_changes(form):
 
 
 def save_table(store):
-    """Validate submitted table edits and pass them to the supplied store function."""
+    """Validate submitted table edits and pass them to the supplied store function.
+
+    Args:
+        store (Callable[[dict], None]): Function persisting ``{row_id: new value}``
+            (for example ``db.update_quantities`` or ``db.update_prices``).
+
+    Side effects: writes the changes to the database on success and flashes a
+        success, info, or error message describing the outcome.
+    """
     changes, err = collect_changes(request.form)
     if err:
         flash(err, "error")
@@ -498,7 +775,14 @@ def save_table(store):
 @bp.route("/manager/inventory", methods=["GET", "POST"])
 @manager_required
 def inventory_page():
-    """Render active inventory and process manager quantity edits."""
+    """Render active inventory and process manager quantity edits.
+
+    POST saves submitted quantity changes and redirects (post/redirect/get); GET lists
+    active items with low-stock flags. Requires a manager session.
+
+    Returns:
+        str | Response: Rendered inventory table, or a redirect after saving.
+    """
     if request.method == "POST":
         save_table(db.update_quantities)
         return redirect(url_for(".inventory_page"))
@@ -515,7 +799,17 @@ def inventory_page():
 @bp.route("/manager/inventory/<int:item_id>/discontinue", methods=["POST"])
 @manager_required
 def inventory_discontinue(item_id):
-    """Discontinue the selected inventory ingredient."""
+    """Discontinue the selected inventory ingredient.
+
+    Args:
+        item_id (int): ID of the ingredient to mark inactive.
+
+    Returns:
+        Response: Redirect to the inventory page with a success or error flash.
+
+    Side effects: sets the item inactive in the database on success; its history is
+        retained.
+    """
     name = request.form.get("name", "Item")
     try:
         db.discontinue_inventory_item(item_id)
@@ -528,7 +822,17 @@ def inventory_discontinue(item_id):
 @bp.route("/manager/inventory/add", methods=["GET", "POST"])
 @manager_required
 def inventory_add():
-    """Render and process the manager form for a new inventory ingredient."""
+    """Render and process the manager form for a new inventory ingredient.
+
+    POST validates name, unit, threshold, starting quantity, and shelf life before
+    inserting; validation failures re-render the form with an inline error.
+
+    Returns:
+        str | Response: The add-item form, or a redirect to the inventory page after
+            a successful insert.
+
+    Side effects: inserts a new inventory row on success.
+    """
     form = request.form
     error = None
     if request.method == "POST":
@@ -565,7 +869,16 @@ def inventory_add():
 @bp.route("/manager/inventory/reactivate", methods=["GET", "POST"])
 @manager_required
 def inventory_reactivate():
-    """Render and process restoration of discontinued inventory."""
+    """Render and process restoration of discontinued inventory.
+
+    GET lists discontinued items (redirecting with an info flash when there are none);
+    POST reactivates the chosen item with a validated starting quantity.
+
+    Returns:
+        str | Response: The reactivate form, or a redirect to the inventory page.
+
+    Side effects: restores the selected item to active with a new quantity on success.
+    """
     error = None
     try:
         inactive = db.fetch_inventory(active=False)
@@ -606,7 +919,14 @@ def inventory_reactivate():
 @bp.route("/manager/menu", methods=["GET", "POST"])
 @manager_required
 def menu_page():
-    """Render active menu items and process manager price edits."""
+    """Render active menu items and process manager price edits.
+
+    POST saves submitted price changes and redirects (post/redirect/get); GET lists
+    active items. Requires a manager session.
+
+    Returns:
+        str | Response: Rendered menu price table, or a redirect after saving.
+    """
     if request.method == "POST":
         save_table(db.update_prices)
         return redirect(url_for(".menu_page"))
@@ -621,7 +941,17 @@ def menu_page():
 @bp.route("/manager/menu/<int:item_id>/discontinue", methods=["POST"])
 @manager_required
 def menu_discontinue(item_id):
-    """Discontinue the selected menu item."""
+    """Discontinue the selected menu item.
+
+    Args:
+        item_id (int): ID of the menu item to mark inactive.
+
+    Returns:
+        Response: Redirect to the menu page with a success or error flash.
+
+    Side effects: sets the item inactive in the database on success; its recipe and
+        order history are retained.
+    """
     name = request.form.get("name", "Item")
     try:
         db.discontinue_menu_item(item_id)
@@ -634,7 +964,16 @@ def menu_discontinue(item_id):
 @bp.route("/manager/menu/reactivate", methods=["GET", "POST"])
 @manager_required
 def menu_reactivate():
-    """Render and process restoration of discontinued menu items."""
+    """Render and process restoration of discontinued menu items.
+
+    GET lists discontinued items (redirecting with an info flash when there are none);
+    POST reactivates the chosen item, keeping its stored recipe.
+
+    Returns:
+        str | Response: The reactivate form, or a redirect to the menu page.
+
+    Side effects: restores the selected menu item to active on success.
+    """
     error = None
     try:
         inactive = db.fetch_menu_items(active=False)
@@ -669,7 +1008,22 @@ def menu_reactivate():
 
 
 def parse_recipe(form, inventory):
-    """Read valid, nonblank ingredient quantities from the menu form."""
+    """Read valid, nonblank ingredient quantities from the menu form.
+
+    Args:
+        form: The submitted form mapping (``request.form``), using ``qty_<id>``
+            fields.
+        inventory (list[dict]): Ingredient rows from ``db.fetch_menu_recipe`` or
+            ``db.fetch_inventory``; blank fields and unknown IDs are skipped here.
+
+    Returns:
+        dict: Mapping of ``InventoryID`` to ``Decimal`` quantity for every nonblank,
+            valid field.
+
+    Raises:
+        DBError: If any supplied quantity is not positive, exceeds 9,999,999.999, or
+            has more than three decimal places.
+    """
     ingredients = {}
     for inv in inventory:
         value = form.get(f"qty_{inv['id']}", "").strip()
@@ -687,7 +1041,22 @@ def parse_recipe(form, inventory):
 @bp.route("/manager/menu/<int:item_id>/edit", methods=["GET", "POST"])
 @manager_required
 def menu_edit(item_id):
-    """Render and save the classification and recipe of an active menu item."""
+    """Render and save the classification and recipe of an active menu item.
+
+    GET renders the current category, entree count, and recipe. POST validates the
+    category (meals also require a valid included-entree count), rejects quantities
+    for ingredients no longer offered, and atomically replaces the recipe.
+
+    Args:
+        item_id (int): ID of the menu item to edit.
+
+    Returns:
+        str | Response: The edit form, or a redirect to the menu page after a
+            successful save (or when the item cannot be opened).
+
+    Side effects: updates the item's category/entree count and replaces its recipe in
+        the database on success.
+    """
     try:
         item = db.active_menu_item(item_id)
         inventory = db.fetch_menu_recipe(item_id)
@@ -738,7 +1107,18 @@ def menu_edit(item_id):
 @bp.route("/manager/menu/add", methods=["GET", "POST"])
 @manager_required
 def menu_add():
-    """Render and validate the manager form for a menu item and its recipe."""
+    """Render and validate the manager form for a menu item and its recipe.
+
+    POST validates name, price, category, and ingredient quantities, then inserts the
+    item (reactivating a discontinued item of the same name instead, keeping its old
+    recipe).
+
+    Returns:
+        str | Response: The add form, or a redirect to the menu page after a
+            successful insert.
+
+    Side effects: inserts or reactivates a menu item and writes its recipe on success.
+    """
     form = request.form
     error = None
     try:
@@ -789,7 +1169,12 @@ def menu_add():
 @bp.route("/manager/orders")
 @manager_required
 def orders_page():
-    """Render order history for the selected manager date range."""
+    """Render order history for the current restaurant date.
+
+    Returns:
+        str: Rendered order history page with the shared payment-method labels for
+            web orders; a database error leaves the table empty with a flash.
+    """
     try:
         orders = db.fetch_today_orders()
     except DB_ERRORS as exc:
@@ -806,7 +1191,15 @@ def orders_page():
 @bp.route("/manager/orders/<int:order_id>.json")
 @manager_required
 def order_items(order_id):
-    """Return the selected order ticket details for the manager dialog."""
+    """Return the selected order ticket details for the manager dialog.
+
+    Args:
+        order_id (int): ID of the order to describe.
+
+    Returns:
+        Response: JSON ``{"items": [...]}`` with line names, quantities, and meal
+            selections, or ``{"error": ...}`` with HTTP 500 on a database failure.
+    """
     try:
         return jsonify(items=db.fetch_order_items(order_id))
     except DB_ERRORS as exc:
@@ -814,7 +1207,17 @@ def order_items(order_id):
 
 
 def parse_dt(text, default, fmt="%Y-%m-%dT%H:%M"):
-    """Parse a report date or return its supplied default."""
+    """Parse a report date or return its supplied default.
+
+    Args:
+        text (str | None): Raw query-string value.
+        default: Value returned when parsing fails.
+        fmt (str): ``strptime`` format expected for ``text``.
+
+    Returns:
+        datetime: The parsed timestamp, or ``default`` when ``text`` is missing or
+            malformed (never raises).
+    """
     try:
         return datetime.strptime(text, fmt)
     except (TypeError, ValueError):
@@ -822,7 +1225,20 @@ def parse_dt(text, default, fmt="%Y-%m-%dT%H:%M"):
 
 
 def run_range_report(prefix, fn):
-    """Reads <prefix>_from/<prefix>_to (default: 6 days ago 00:00 through today 23:59)."""
+    """Reads <prefix>_from/<prefix>_to (default: 6 days ago 00:00 through today 23:59).
+
+    Runs the given report function over the parsed datetime window and packages the
+    outcome for the template without raising.
+
+    Args:
+        prefix (str): Query-parameter prefix (``"sales"`` or ``"usage"``).
+        fn (Callable): Report function taking ``(start, end_exclusive)`` datetimes.
+
+    Returns:
+        dict: ``from``/``to`` echo strings, ``rows`` from the report, and ``error``
+            (``None`` on success, otherwise a message for reversed ranges or query
+            failures).
+    """
     day = today()
     start = parse_dt(
         request.args.get(f"{prefix}_from"),
@@ -849,7 +1265,16 @@ def run_range_report(prefix, fn):
 
 
 def run_margin_report():
-    """Daily Sales & Profit Margin: whole days, default the last 7 days."""
+    """Daily Sales & Profit Margin: whole days, default the last 7 days.
+
+    Reads the ``margin_from``/``margin_to`` date parameters and runs the report
+    without raising.
+
+    Returns:
+        dict: ``from``/``to`` ISO dates, ``rows`` from ``db.profit_margin_report``,
+            and ``error`` (``None`` on success, otherwise a message for reversed
+            ranges or query failures).
+    """
     day = today()
     start = parse_dt(
         request.args.get("margin_from"), day - timedelta(days=6), "%Y-%m-%d"
@@ -874,17 +1299,40 @@ def run_margin_report():
 
 
 def xreport_svg(sales):
-    """Hourly sales line chart (port of XReportGraph), as inline SVG."""
+    """Hourly sales line chart (port of XReportGraph), as inline SVG.
+
+    Args:
+        sales (list[float]): Revenue totals for hours 0–23.
+
+    Returns:
+        Markup: A safe inline SVG line chart with a dollar-scaled y-axis (rounded up
+            to the next hundred, minimum $100), per-hour data points with tooltips,
+            and AM/PM hour labels.
+    """
     w, h, left, right, top, bottom = 560, 280, 60, 20, 20, 50
     gw, gh = w - left - right, h - top - bottom
     peak = max(100.0, math.ceil(max(sales) / 100.0) * 100)
 
     def x(hr):
-        """Convert a sales hour into an SVG horizontal coordinate."""
+        """Convert a sales hour into an SVG horizontal coordinate.
+
+        Args:
+            hr (int): Hour of day, 0–23.
+
+        Returns:
+            float: X pixel position within the chart's grid.
+        """
         return left + hr * gw / 23
 
     def y(v):
-        """Convert a sales value into an SVG vertical coordinate."""
+        """Convert a sales value into an SVG vertical coordinate.
+
+        Args:
+            v (float): Revenue amount to plot.
+
+        Returns:
+            float: Y pixel position, scaled against the chart's peak value.
+        """
         return top + gh - v / peak * gh
 
     parts = [
@@ -933,7 +1381,15 @@ def xreport_svg(sales):
 @bp.route("/manager/reports")
 @manager_required
 def reports_page():
-    """Render the requested sales, usage, restock, and profit reports."""
+    """Render the requested sales, usage, restock, and profit reports.
+
+    Combines the Java report quads (sales, usage, restock, profit margin) plus the
+    X-report hourly chart; each report is computed independently so one failing query
+    still renders the rest with an inline error message.
+
+    Returns:
+        str: Rendered reports page.
+    """
     sales = run_range_report("sales", db.sales_report)
     margin = run_margin_report()
     usage = run_range_report("usage", db.usage_report)

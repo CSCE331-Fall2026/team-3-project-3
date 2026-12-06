@@ -1,26 +1,58 @@
-/* Build the customer menu, meal selections, cart, checkout, and order history. */
+/**
+ * @file Customer-facing ordering interface for the Panda Express web kiosk.
+ * Builds the customer menu, meal selections, cart, checkout, and order history.
+ * Talks to the JSON API for menu items, price quotes, orders, session identity,
+ * and rewards, and mirrors cart and checkout retry state in localStorage.
+ */
 
 'use strict';
 
-// Find an interface element by its ID.
+/**
+ * Find an interface element by its ID.
+ * @param {string} id - Element ID in the page markup.
+ * @returns {HTMLElement} The matching element.
+ */
 const $ = id => document.getElementById(id);
 
-// Format an amount as US dollars.
+/**
+ * Format an amount as US dollars.
+ * @param {number|string} value - Amount to format.
+ * @returns {string} The amount rendered as a USD currency string.
+ */
 const currency = value => new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD'
 }).format(value);
 
-// Format a points count with thousands separators.
+/**
+ * Format a points count with thousands separators.
+ * @param {number|string} value - Points balance or amount.
+ * @returns {string} The count formatted for the en-US locale.
+ */
 const formatPoints = value => Number(value).toLocaleString('en-US');
 
-// Return whole points for a pre-tax subtotal, matching the server (partial points dropped).
+/**
+ * Return whole points for a pre-tax subtotal, matching the server (partial points dropped).
+ * @param {number|string} subtotal - Pre-tax order subtotal in dollars.
+ * @param {number} rate - Points earned per dollar spent.
+ * @returns {number} Whole reward points earned by the subtotal.
+ */
 const pointsFor = (subtotal, rate) => Math.floor(Math.round(Number(subtotal) * 100) * rate / 100);
 
-// Convert menu names to title case.
+/**
+ * Convert menu names to title case.
+ * @param {string} text - Raw item or category name, usually uppercase from the database.
+ * @returns {string} The name with each word capitalized.
+ */
 const title = text => text.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 
-// Create an element with optional text and a CSS class.
+/**
+ * Create an element with optional text and a CSS class.
+ * @param {string} tag - HTML tag name for the new element.
+ * @param {string} [text] - Text content; skipped when undefined.
+ * @param {string} [className] - CSS class to assign, if any.
+ * @returns {HTMLElement} The detached element.
+ */
 const node = (tag, text, className) => {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -28,7 +60,12 @@ const node = (tag, text, className) => {
   return element;
 };
 
-// Read saved browser state or return the supplied fallback.
+/**
+ * Read saved browser state or return the supplied fallback.
+ * @param {string} key - localStorage key to read.
+ * @param {*} fallback - Value returned when the key is missing or cannot be parsed.
+ * @returns {*} The parsed stored value, or the fallback.
+ */
 function saved(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem(key)) ?? fallback;
@@ -50,7 +87,14 @@ const state = {
 if (!Array.isArray(state.cart)) state.cart = [];
 let csrf = document.querySelector('meta[name="csrf-token"]').content;
 
-// Send an API request and surface server error messages.
+/**
+ * Send an API request and surface server error messages.
+ * Sends a GET when no body is given, otherwise a JSON POST carrying the CSRF token.
+ * @param {string} path - API endpoint path.
+ * @param {object} [body] - JSON payload for a POST; omit for a GET request.
+ * @returns {Promise<object>} The parsed JSON response body.
+ * @throws {Error} Error with `status` set to the HTTP status when the server rejects the request.
+ */
 async function api(path, body) {
   const options = body === undefined ? {} : {
     method: 'POST',
@@ -70,7 +114,11 @@ async function api(path, body) {
   return result;
 }
 
-// Save the cart and checkout retry state in browser storage.
+/**
+ * Save the cart and checkout retry state in browser storage.
+ * Writes the `panda-cart` and `panda-checkout` localStorage keys; storage
+ * failures are ignored so ordering still works when storage is unavailable.
+ */
 function persist() {
   try {
     localStorage.setItem('panda-cart', JSON.stringify(state.cart));
@@ -80,7 +128,12 @@ function persist() {
     /* The order still works when browser storage is unavailable. */ }
 }
 
-// Build an accessible menu photo with a missing-image fallback.
+/**
+ * Build an accessible menu photo with a missing-image fallback.
+ * @param {object} item - Menu item with `name` and optional `image` fields.
+ * @param {string} [className] - CSS class for the placeholder used when there is no image.
+ * @returns {HTMLElement} An <img> that swaps to a placeholder on load error, or the placeholder itself.
+ */
 function photo(item, className) {
   if (!item.image) return node('div', 'Photo coming soon', className || 'photo-placeholder');
   const img = node('img');
@@ -97,12 +150,20 @@ function photo(item, className) {
   return img;
 }
 
-// Open the welcome dialog when it is closed.
+/**
+ * Open the welcome sign-in/guest dialog if it is not already open.
+ */
 function showWelcome() {
   if (!$('welcome').open) $('welcome').showModal();
 }
 
-// Refresh customer identity and account controls from the session.
+/**
+ * Refresh customer identity and account controls from the session.
+ * Fetches /api/session, updates the CSRF token, header identity text, account
+ * button, rewards panel, and history visibility, and opens the welcome dialog
+ * for anonymous visitors. Re-renders the redeem tab when it is showing.
+ * @returns {Promise<void>}
+ */
 async function loadIdentity() {
   const data = await api('/api/session');
   csrf = data.csrf;
@@ -121,7 +182,11 @@ async function loadIdentity() {
   if (state.items.length && state.category === REDEEM_TAB) renderMenu();
   if (!data.customer && !data.guest) showWelcome();
 }
-// Show the signed-in customer's status, balance, and progress, or a sign-in prompt for guests.
+/**
+ * Show the signed-in customer's status, balance, and progress, or a sign-in prompt for guests.
+ * Toggles the #rewards and #rewards-guest panels and fills tier, points, earn
+ * rate, and next-tier progress; also refreshes the checkout points estimate.
+ */
 function renderRewards() {
   const customer = state.customer;
   $('rewards').hidden = !customer;
@@ -148,7 +213,10 @@ function renderRewards() {
   renderPointsEstimate();
 }
 
-// Show how many points the current quote will earn for a signed-in customer.
+/**
+ * Show how many points the current quote will earn for a signed-in customer.
+ * Toggles the #points-row element and fills #points-estimate.
+ */
 function renderPointsEstimate() {
   const show = !!(state.customer && state.quote);
   $('points-row').hidden = !show;
@@ -170,12 +238,20 @@ const PAYMENT_INSTRUCTIONS = {
   mobile: 'Pay with your phone at the counter.'
 };
 
-// Return the payment radio buttons in the checkout dialog.
+/**
+ * Return the payment radio buttons in the checkout dialog.
+ * @returns {HTMLInputElement[]} The radio inputs named "payment".
+ */
 function paymentInputs() {
   return [...document.querySelectorAll('input[name="payment"]')];
 }
 
-// Show the payment choice for orders with something to pay, restoring any earlier pick.
+/**
+ * Show the payment choice for orders with something to pay, restoring any earlier pick.
+ * Hides the payment field for $0 orders and locks the radios while a pending
+ * order is being retried, since a retry must resend the same order.
+ * @param {object} quote - Server order quote with a string `total` field.
+ */
 function showPaymentChoice(quote) {
   const due = quote.total !== '0.00';
   $('payment-field').hidden = !due;
@@ -189,14 +265,21 @@ function showPaymentChoice(quote) {
   }
 }
 
-// Points a cart line's redeemed meals will spend (0 for paid lines).
+/**
+ * Points a cart line's redeemed meals will spend (0 for paid lines).
+ * @param {object} line - Cart line with `id`, `quantity`, and optional `redeem` flag.
+ * @returns {number} Total points the line costs.
+ */
 function linePoints(line) {
   if (!line.redeem) return 0;
   const item = state.items.find(i => i.id === line.id);
   return (item?.redeem_points || 0) * line.quantity;
 }
 
-// Points the signed-in customer can still spend after the meals already in the cart.
+/**
+ * Points the signed-in customer can still spend after the meals already in the cart.
+ * @returns {number} Remaining redeemable points, or 0 when no customer is signed in.
+ */
 function pointsAvailable() {
   if (!state.customer) return 0;
   return state.customer.points - state.cart.reduce((sum, line) => sum + linePoints(line), 0);
@@ -204,7 +287,13 @@ function pointsAvailable() {
 
 const categoryOrder = ['Meals', 'Entrees', 'Sides', 'Appetizers', 'Drinks', 'Extras'];
 
-// Fetch menu items and update loading or error feedback.
+/**
+ * Fetch menu items and update loading or error feedback.
+ * Rebuilds the category tab bar from /api/menu (including the redeem tab when
+ * any item is redeemable), then renders the menu and cart. On failure, shows
+ * the error and reveals the retry button.
+ * @returns {Promise<void>}
+ */
 async function loadMenu() {
   $('menu-status').textContent = 'Loading the menu…';
   $('retry-menu').hidden = true;
@@ -260,7 +349,13 @@ const nutritionFields = [
   ['protein_g', 'Protein', ' g']
 ];
 
-// List positive allergen flags across portions.
+/**
+ * List positive allergen flags across portions.
+ * Replaces the container's children with icon badges for every allergen flagged
+ * on at least one record.
+ * @param {HTMLElement} container - Element to fill with allergen badges.
+ * @param {Array<object|null>} records - Nutrition records to scan for allergen flags.
+ */
 function renderAllergens(container, records) {
   container.replaceChildren();
   const badges = node('span', undefined, 'allergen-badges');
@@ -280,7 +375,12 @@ function renderAllergens(container, records) {
   }
 }
 
-// Sum one database serving per selection and retain fiber values reported as <1 g.
+/**
+ * Sum one database serving per selection and retain fiber values reported as <1 g.
+ * Shows "Unavailable" for any field missing on a selected record.
+ * @param {Array<object|null>} records - Nutrition records to total field by field.
+ * @returns {HTMLDListElement} A <dl> of label/value nutrition facts.
+ */
 function nutritionFacts(records) {
   const list = node('dl', undefined, 'nutrition-facts');
   const format = value => value.toLocaleString('en-US', {maximumFractionDigits: 2});
@@ -301,7 +401,11 @@ function nutritionFacts(records) {
   return list;
 }
 
-// Attach item details to the current variant or meal component.
+/**
+ * Attach item details to the current variant or meal component.
+ * @param {object} item - Menu item or meal component with nutrition data.
+ * @returns {HTMLButtonElement} "View more" button that fills and opens the nutrition dialog.
+ */
 function itemDetails(item) {
   const button = node('button', 'View more', 'outline nutrition-more');
   button.type = 'button';
@@ -324,7 +428,11 @@ function itemDetails(item) {
   return button;
 }
 
-// Show the current selections, including repeat portions and any missing facts.
+/**
+ * Show the current selections, including repeat portions and any missing facts.
+ * Writes projected totals and allergen badges into the #meal-nutrition element.
+ * @param {number[]} selections - Item IDs of the selected meal portions.
+ */
 function renderMealNutrition(selections) {
   const summary = $('meal-nutrition');
   if (!selections.length) {
@@ -340,7 +448,14 @@ function renderMealNutrition(selections) {
     allergens, nutritionFacts(records));
 }
 
-// Keep nutrition controls outside the label that selects a meal component.
+/**
+ * Keep nutrition controls outside the label that selects a meal component.
+ * Adds the item photo and allergen badges to the label and pairs it with a
+ * details button so the radio label stays a pure selector.
+ * @param {HTMLLabelElement} label - Radio label to decorate with photo and badges.
+ * @param {object} item - Meal component item with nutrition data.
+ * @returns {HTMLElement} Wrapper containing the label and its details button.
+ */
 function mealChoice(label, item) {
   const choice = node('div', undefined, 'meal-option');
   const allergens = node('span', undefined, 'photo-allergens');
@@ -350,7 +465,12 @@ function mealChoice(label, item) {
   return choice;
 }
 
-// Render category items with available meal and drink variants.
+/**
+ * Render category items with available meal and drink variants.
+ * Groups items into cards, applies the search filter, and wires size/variant
+ * selection and add/build actions. Delegates to renderRedeem for the points
+ * tab and updates the pressed state of the category tabs.
+ */
 function renderMenu() {
   for (const button of $('categories').children) button.setAttribute('aria-pressed', String(button
     .textContent === state.category));
@@ -431,7 +551,12 @@ function renderMenu() {
     'No items found. Try another category or search.';
 }
 
-// Show the meals that can be redeemed with points, with the customer's balance.
+/**
+ * Show the meals that can be redeemed with points, with the customer's balance.
+ * Disables redemption when the customer is signed out, the meal is unavailable,
+ * or the points left after the cart do not cover it; the status line reports
+ * the balance and how points are spent.
+ */
 function renderRedeem() {
   const meals = state.items.filter(i => i.redeem_points)
     .sort((a, b) => a.redeem_points - b.redeem_points);
@@ -475,7 +600,13 @@ function renderRedeem() {
     ' Points cover the base meal; extra portions cost more. Points are spent when you place your order.';
 }
 
-// Open the meal builder with one side and the required entrees.
+/**
+ * Open the meal builder with one side and the required entrees.
+ * Rebuilds the meal form with one radio group per slot and live nutrition
+ * totals; submitting adds the configured meal to the cart and closes the dialog.
+ * @param {object} item - Meal item with an `entree_count`.
+ * @param {boolean} [redeem=false] - Whether the meal is redeemed with points.
+ */
 function buildMeal(item, redeem = false) {
   $('meal-title').textContent = (redeem ? 'Redeem your ' : 'Build your ') + title(item.name);
   $('meal-submit').textContent = redeem ?
@@ -517,17 +648,31 @@ function buildMeal(item, redeem = false) {
   $('meal-dialog').showModal();
 }
 
-// Work on a copy until the customer saves the edited meal.
+/**
+ * Work on a copy until the customer saves the edited meal.
+ * Opens the meal dialog with per-portion swap/remove/add controls and a live
+ * price; saving replaces the original cart line in place. Does nothing while a
+ * checkout is pending.
+ * @param {object} item - The meal's menu item (base price and entree count).
+ * @param {object} line - The cart line being edited.
+ */
 function editMeal(item, line) {
   if (state.pending) return;
   $('meal-form').onchange = null;
   const selections = [...line.selections];
   $('meal-title').textContent = 'Edit your ' + title(item.name);
   $('meal-submit').textContent = 'Save changes';
+  /**
+   * Rebuild the edit dialog's choice fields, price line, and add-portion
+   * controls from the working copy of the selections.
+   */
   function render() {
     $('meal-choices').replaceChildren();
     const price = node('p');
-    // Recalculate extras without rebuilding the choices or moving keyboard focus.
+    /**
+     * Recalculate extras without rebuilding the choices or moving keyboard focus.
+     * Portions beyond the included side and entrees add their price to the meal.
+     */
     function updatePrice() {
       const included = {Sides: 1, Entrees: item.entree_count};
       let extras = 0;
@@ -611,7 +756,14 @@ function editMeal(item, line) {
   $('meal-dialog').showModal();
 }
 
-// Add an item and its meal selections to the persisted cart.
+/**
+ * Add an item and its meal selections to the persisted cart.
+ * Merges with an identical line (capped at quantity 20) and persists and
+ * re-renders the cart. Ignored while a checkout is pending.
+ * @param {object} item - Menu item being added.
+ * @param {number[]} selections - Meal component item IDs; empty for plain items.
+ * @param {boolean} [redeem=false] - Whether the line is redeemed with points.
+ */
 function addLine(item, selections, redeem = false) {
   if (state.pending) return;
   const existing = state.cart.find(line => line.id === item.id && !!line.redeem === redeem &&
@@ -631,7 +783,13 @@ function addLine(item, selections, redeem = false) {
   if (state.category === REDEEM_TAB) renderMenu();
 }
 
-// Render cart lines and refresh the server-validated order quote.
+/**
+ * Render cart lines and refresh the server-validated order quote.
+ * Rebuilds the line list with quantity/edit/remove controls and requests
+ * /api/quote for totals; a revision counter discards stale quote responses.
+ * Shows a retry prompt instead of quoting while a checkout is pending.
+ * @returns {Promise<void>}
+ */
 async function renderCart() {
   const revision = ++state.revision;
   state.quote = null;
@@ -873,7 +1031,13 @@ if (new URLSearchParams(location.search).has('auth_error')) {
 
 let historyRevision = 0;
 
-// Load recent account orders and offer validated reordering.
+/**
+ * Load recent account orders and offer validated reordering.
+ * Fetches /api/orders and renders each receipt with a reorder button that
+ * restores the cart via /api/orders/:id/reorder after re-checking prices and
+ * availability. A revision counter discards stale responses after sign-out.
+ * @returns {Promise<void>}
+ */
 async function loadHistory() {
   const revision = ++historyRevision;
   $('history-orders').replaceChildren();

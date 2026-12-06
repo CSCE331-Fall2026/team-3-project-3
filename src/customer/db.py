@@ -1,4 +1,9 @@
-"""Read the existing POS schema and submit orders atomically."""
+"""Read the existing POS schema and submit orders atomically.
+
+Data-access layer for the customer ordering site: connection setup, menu reads
+with availability and nutrition, cart validation, and order checkout that
+shares tables and locking conventions with the Java cashier application.
+"""
 
 import os
 import re
@@ -18,7 +23,11 @@ TAX_RATE = Decimal("0.0825")
 
 
 class OrderError(ValueError):
-    """A cart can no longer be fulfilled."""
+    """A cart can no longer be fulfilled.
+
+    Raised for invalid request shapes, unavailable items, insufficient stock or
+    points, and stale totals; the customer blueprint maps it to a 409 response.
+    """
 
 
 # How a customer says they will pay at the counter. Nothing is charged online.
@@ -26,7 +35,18 @@ PAYMENT_METHODS = {"card": "Card", "cash": "Cash", "mobile": "Mobile pay"}
 
 
 def connect():
-    """Open the configured PostgreSQL connection and set the restaurant timezone."""
+    """Open the configured PostgreSQL connection and set the restaurant timezone.
+
+    Reads DATABASE_URL, or DB_URL with optional DB_USER/DB_PASSWORD overrides;
+    a "jdbc:" URL prefix is stripped so Java-style configuration works. Rows
+    come back as dicts and the session timezone is set to timezone_name().
+
+    Returns:
+        psycopg.Connection: The open connection.
+
+    Raises:
+        RuntimeError: If no database URL is configured or it is a placeholder.
+    """
     standard_url = os.environ.get("DATABASE_URL")
     url = standard_url or os.environ.get("DB_URL", "")
     if not url or "<" in url:
@@ -47,12 +67,28 @@ def connect():
 
 
 def timezone_name():
-    """Return the configured restaurant timezone or its Chicago default."""
+    """Return the configured restaurant timezone or its Chicago default.
+
+    Returns:
+        str: The POS_TIMEZONE value, or "America/Chicago" when unset.
+    """
     return os.environ.get("POS_TIMEZONE", "America/Chicago")
 
 
 def image_name(name):
-    """Only reuse photos for the same food or drink, never a different flavor."""
+    """Only reuse photos for the same food or drink, never a different flavor.
+
+    Matches the menu name against image file stems, falling back through
+    size/kids/cub-meal suffix stripping, a few known aliases, and diet/zero
+    variants so closely related items can share a photo.
+
+    Args:
+        name (str): Menu item display name; matched case-insensitively.
+
+    Returns:
+        str | None: Image filename from the pandaimages directory, or None when
+        no photo matches.
+    """
     images = {
         p.stem.upper(): p.name
         for p in IMAGES.iterdir()
@@ -77,7 +113,16 @@ def image_name(name):
 
 
 def menu_rows(conn):
-    """Read active menu items with recipe-based availability and corrected categories."""
+    """Read active menu items with recipe-based availability and corrected categories.
+
+    Args:
+        conn (psycopg.Connection): Open database connection.
+
+    Returns:
+        list[dict]: One row per active menu item with id, name, price,
+        category, entree_count, and an availability flag derived from the
+        item's inventory recipe and current stock.
+    """
     return conn.execute("""
         SELECT m.MenuItemID AS id, m.MenuItemName AS name, m.Price AS price,
                CASE WHEN m.Category = 'Drinks'
@@ -96,7 +141,16 @@ def menu_rows(conn):
 
 
 def read_menu():
-    """Attach prices, photos, rewards, and available nutrition to the current menu."""
+    """Attach prices, photos, rewards, and available nutrition to the current menu.
+
+    Nutrition rows are read only when the nutritional_value table exists, so
+    older deployments without it still serve the menu.
+
+    Returns:
+        list[dict]: Menu rows with the price formatted to cents, a matching
+        image filename, the point redemption cost, and a nutrition dict (or
+        None) per item.
+    """
     with connect() as conn:
         rows = menu_rows(conn)
         nutrition = {}
@@ -127,12 +181,38 @@ def read_menu():
 
 
 def money(value):
-    """Round a monetary value to cents."""
+    """Round a monetary value to cents.
+
+    Args:
+        value (int | float | str | Decimal): Amount to normalize.
+
+    Returns:
+        Decimal: The value quantized to two decimal places, rounding half-up.
+    """
     return Decimal(str(value)).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
 
 
 def validate_cart(conn, cart):
-    """Validate menu selections, quantities, prices, and inventory for the cart."""
+    """Validate menu selections, quantities, prices, and inventory for the cart.
+
+    Rebuilds every line from server-side menu data (client prices are ignored),
+    enforces meal-composition rules, charges extra portions beyond the included
+    side/entree counts, applies point redemption to eligible meals, and checks
+    the total stock needed across all lines. Performs reads only.
+
+    Args:
+        conn (psycopg.Connection): Open database connection.
+        cart (list): Client order lines with id, quantity, selections, and an
+            optional redeem flag.
+
+    Returns:
+        tuple: (receipt, required) where receipt is the displayable order
+        summary (lines, subtotal, tax, total, optional points_redeemed) and
+        required maps InventoryID to the Decimal quantity the order consumes.
+
+    Raises:
+        OrderError: If any line, choice, quantity, or stock level is invalid.
+    """
     if not isinstance(cart, list) or not 1 <= len(cart) <= 50:
         raise OrderError("Choose between 1 and 50 order lines.")
     menu = {row["id"]: row for row in menu_rows(conn)}
@@ -227,7 +307,18 @@ def validate_cart(conn, cart):
 
 
 def check_redemption(conn, receipt, customer_id):
-    """Require a signed-in customer with enough points for the cart's redeemed meals."""
+    """Require a signed-in customer with enough points for the cart's redeemed meals.
+
+    Args:
+        conn (psycopg.Connection): Open database connection.
+        receipt (dict): Receipt from validate_cart; no-op unless it contains
+            "points_redeemed".
+        customer_id (int | None): Signed-in customer ID from the session.
+
+    Raises:
+        OrderError: If redemption is requested without sign-in or with an
+            insufficient point balance.
+    """
     needed = receipt.get("points_redeemed", 0)
     if not needed:
         return
@@ -247,6 +338,31 @@ def checkout(
 
     payment_method is the customer's choice from PAYMENT_METHODS. It is recorded on
     the receipt for the counter (no payment is processed) and ignored for $0.00 orders.
+
+    Locking and MAX+1 ID allocation mirror the Java cashier so both apps can
+    write safely. A repeated checkout_key replays the stored receipt for the
+    same browser instead of double-ordering; a different browser with the same
+    key is rejected. Point redemption is spent and point earnings awarded
+    inside the same transaction, so a failed order leaves balances untouched.
+
+    Args:
+        cart (list): Client order lines; see validate_cart.
+        customer_id (int | None): Signed-in customer ID, or None for guests.
+        checkout_key (UUID): Idempotency key generated per checkout attempt.
+        browser_key (UUID): Per-browser identity from the session.
+        expected_total (str): Total the client displayed; a mismatch aborts the
+            order so price changes are re-reviewed.
+        payment_method (str | None): Key from PAYMENT_METHODS for counter
+            payment, or None for fully point-paid orders.
+
+    Returns:
+        dict: The stored receipt, extended with order_id and, when applicable,
+        payment_method and a rewards summary.
+
+    Raises:
+        OrderError: For an invalid payment method, a checkout key owned by
+            another browser, a stale expected_total, insufficient stock or
+            points, or any cart validation failure.
     """
     if payment_method is not None and payment_method not in PAYMENT_METHODS:
         raise OrderError("Choose card, cash, or mobile pay.")
@@ -336,7 +452,20 @@ def checkout(
 
 
 def google_customer(subject, name, email=None):
-    """Find or create a customer associated with a verified Google subject."""
+    """Find or create a customer associated with a verified Google subject.
+
+    Creates the customer row and identity link on first sign-in and refreshes
+    the stored email on later sign-ins. Runs under an exclusive table lock so
+    concurrent first sign-ins cannot create duplicate accounts.
+
+    Args:
+        subject (str): Verified Google "sub" identifier.
+        name (str): Display name, truncated to 150 characters for new accounts.
+        email (str | None): Verified email address, if Google provided one.
+
+    Returns:
+        int: The existing or newly created customer_id.
+    """
     with connect() as conn:
         conn.execute("LOCK TABLE customer IN EXCLUSIVE MODE")
         row = conn.execute(
@@ -366,7 +495,15 @@ def google_customer(subject, name, email=None):
 
 
 def account(customer_id):
-    """Read the public account fields and rewards tier for a customer ID."""
+    """Read the public account fields and rewards tier for a customer ID.
+
+    Args:
+        customer_id (int): Customer identifier from the session.
+
+    Returns:
+        dict | None: full_name, points, and the rewards summary fields, or None
+        when the account no longer exists.
+    """
     with connect() as conn:
         customer = conn.execute(
             """SELECT full_name, points, lifetime_spend
@@ -380,7 +517,18 @@ def account(customer_id):
 
 
 def recent_orders(customer_id, order_id=None):
-    """Return only this account's web orders within the past calendar month."""
+    """Return only this account's web orders within the past calendar month.
+
+    Args:
+        customer_id (int): Customer identifier; orders belonging to other
+            accounts are never returned.
+        order_id (int | None): Restrict the result to a single order, used by
+            the reorder flow.
+
+    Returns:
+        list[dict]: Newest-first entries with order_id, an ISO "placed_at"
+        timestamp, and the stored receipt.
+    """
     with connect() as conn:
         rows = conn.execute(
             """SELECT w.order_id, o.OrderDate AS date,

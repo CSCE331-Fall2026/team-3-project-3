@@ -27,7 +27,22 @@ from .staff.views import bp as staff_bp
 
 
 def create_app(test_config=None):
-    """Build and configure the combined customer and staff Flask application."""
+    """Build and configure the combined customer and staff Flask application.
+
+    Loads settings from the repository-root .env, configures session cookies
+    and Google OAuth, installs request hooks for CSRF protection and security
+    headers, and registers the customer, staff, and kitchen blueprints.
+
+    Args:
+        test_config (dict | None): Optional mapping of Flask config overrides,
+            applied after the environment-based defaults (used by tests).
+
+    Returns:
+        Flask: The configured application instance.
+
+    Raises:
+        RuntimeError: If CUSTOMER_SECRET_KEY is unset or is a placeholder.
+    """
     load_dotenv(customer_db.ROOT / ".env")
     app = Flask(__name__, static_folder=None)
     app.config.update(
@@ -65,7 +80,17 @@ def create_app(test_config=None):
 
     @app.before_request
     def protect_session():
-        """Initialize browser identity and reject POST requests with invalid CSRF tokens."""
+        """Initialize browser identity and reject POST requests with invalid CSRF tokens.
+
+        Marks the session permanent (8-hour lifetime), lazily creates the CSRF
+        token and browser-key UUID stored in the session, and validates the
+        X-CSRF-Token header or "csrf" form field on every POST.
+
+        Returns:
+            tuple | None: A 403 response (JSON for customer/API requests, a
+            rendered staff error page for staff blueprints) when the token
+            check fails; otherwise None so request routing continues.
+        """
         session.permanent = True
         session.setdefault("csrf", secrets.token_urlsafe(32))
         session.setdefault("browser_key", str(uuid4()))
@@ -83,12 +108,30 @@ def create_app(test_config=None):
 
     @app.context_processor
     def csrf_token():
-        """Expose the session CSRF token to server-rendered templates."""
+        """Expose the session CSRF token to server-rendered templates.
+
+        Returns:
+            dict: Template context containing a zero-argument "csrf_token"
+            callable that returns the current session's CSRF token (or an
+            empty string when the session was not initialized).
+        """
         return {"csrf_token": lambda: session.get("csrf", "")}
 
     @app.after_request
     def security_headers(response):
-        """Attach browser security headers and disable caching for private responses."""
+        """Attach browser security headers and disable caching for private responses.
+
+        Sets X-Content-Type-Options, Referrer-Policy, and a restrictive
+        Content-Security-Policy on every response, and adds "Cache-Control:
+        no-store" to non-static responses for the customer, auth, cashier,
+        manager, and kitchen paths so private pages are never cached.
+
+        Args:
+            response (Response): The outgoing Flask response object.
+
+        Returns:
+            Response: The same response with the headers applied.
+        """
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Content-Security-Policy"] = (

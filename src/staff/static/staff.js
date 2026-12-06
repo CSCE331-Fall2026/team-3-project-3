@@ -1,4 +1,9 @@
-// Small client-side helpers that replace the Swing dialogs and table state.
+/**
+ * @file Staff and manager page helpers for the Panda Express web interface.
+ * Small client-side helpers that replace the Swing dialogs and table state:
+ * alert/confirm prompts, dirty-row tracking on editable inventory and menu
+ * price tables, reactivate-form detail display, and the order history popup.
+ */
 
 (function() {
   let leaving = false;
@@ -15,14 +20,20 @@
 
   // --- Editable tables (Inventory amounts / Menu prices) -------------------
   const editForm = document.querySelector("form[data-editable]");
-  // Count edited rows in the current table.
+  /**
+   * Count edited rows in the current table.
+   * @returns {number} Number of rows marked dirty, or 0 when the page has no editable table.
+   */
   const dirtyCount = () =>
     editForm ? editForm.querySelectorAll("tr.dirty").length : 0;
 
   if (editForm) {
     const label = editForm.querySelector(".unsaved-label");
     const total = editForm.querySelectorAll("tr[data-row]").length;
-    // Update the table status to reflect unsaved edits.
+    /**
+     * Update the table status to reflect unsaved edits.
+     * Shows the dirty-row count (flagged as an error) or the total row count.
+     */
     const refresh = () => {
       const n = dirtyCount();
       label.textContent = n ? `${n} unsaved change${n === 1 ? "" : "s"}` :
@@ -78,7 +89,10 @@
   if (reForm) {
     const sel = reForm.querySelector("#item_id");
     const qty = reForm.querySelector("#quantity");
-    // Show the selected inventory ingredient's preserved unit, threshold, and shelf life.
+    /**
+     * Show the selected inventory ingredient's preserved unit, threshold, and shelf life.
+     * Copies the selected option's data attributes into the read-only detail fields.
+     */
     const show = () => {
       const o = sel.selectedOptions[0];
       document.getElementById("r-unit").textContent = o.dataset.unit;
@@ -103,7 +117,12 @@
   // --- Order history: item popup -------------------------------------------
   const dialog = document.getElementById("order-dialog");
   if (dialog) {
-    // Load order details and open the history dialog.
+    /**
+     * Load order details and open the history dialog.
+     * Fetches /manager/orders/:id.json and fills the item table; alerts on failure.
+     * @param {string} id - Order ID from the clicked row's data attribute.
+     * @returns {Promise<void>}
+     */
     const open = async (id) => {
       const res = await fetch(`/manager/orders/${id}.json`);
       const data = await res.json();

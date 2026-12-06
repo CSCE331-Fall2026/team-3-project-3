@@ -1,8 +1,18 @@
-"""Print SQL to create the customer table; does not connect to a database."""
+"""Print SQL to create the customer table; does not connect to a database.
+
+Emits the ``customer`` table definition (integer primary key, phone,
+non-negative loyalty points, and full name) to standard output for review or
+for piping into a database client. This script only prints; it never opens a
+connection.
+"""
 
 
 def main() -> None:
-    """Print the generated customer SQL to standard output."""
+    """Print the generated customer SQL to standard output.
+
+    Side effects:
+        Writes the ``CREATE TABLE customer`` statement to standard output.
+    """
     print(
         """CREATE TABLE customer (
     customer_id INTEGER PRIMARY KEY,

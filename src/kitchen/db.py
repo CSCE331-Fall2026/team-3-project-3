@@ -13,15 +13,32 @@ ACTIVE_STATUSES = ("pending", "working")
 
 
 class KitchenError(ValueError):
-    """A status change that is not allowed; the message is safe to show staff."""
+    """A status change that is not allowed; the message is safe to show staff.
+
+    Raised when an unknown status is supplied or the requested transition is
+    not listed in ``TRANSITIONS`` for the order's current status. The
+    exception message is written for kitchen staff and contains no internal
+    details, so callers may display it directly.
+    """
 
 
 class OrderNotTracked(LookupError):
-    """The order has no kitchen status (it does not exist or predates tracking)."""
+    """The order has no kitchen status (it does not exist or predates tracking).
+
+    Raised when a ``kitchen_order`` row cannot be found for the requested
+    order ID, or when a current-day constraint is enforced and the order was
+    not placed today.
+    """
 
 
 def statuses():
-    """Return every status in display order."""
+    """Return every status in display order.
+
+    Returns:
+        list[psycopg.rows.Row]: One row per status with the keys ``code``
+        (status code string), ``name`` (display name), and ``sort_order``,
+        ordered by ``sort_order``.
+    """
     with customer_db.connect() as conn:
         return conn.execute(
             """SELECT status_code AS code, display_name AS name, sort_order
@@ -44,7 +61,25 @@ _ORDER_JOINS = """
 
 
 def _with_items(conn, rows):
-    """Attach each order's items and meal choices, and format values for JSON."""
+    """Attach each order's items and meal choices, and format values for JSON.
+
+    Fetches order lines and their selected meal components for all orders in
+    one pair of queries, then reshapes each order row into a plain dict of
+    JSON-ready values: datetimes become ISO strings and the total becomes a
+    decimal string.
+
+    Args:
+        conn: An open customer-database connection used for the lookups.
+        rows: Order rows from one of the queue queries; each row must have the
+            fields selected by ``_ORDER_FIELDS``.
+
+    Returns:
+        list[dict]: One dict per order with the keys ``order_id``, ``status``,
+        ``source``, ``placed_at``, ``updated_at``, ``minutes_waiting``,
+        ``total``, and ``items``. Each item is a dict of ``name``,
+        ``quantity``, and ``choices`` (a list of ``name``/``quantity`` dicts).
+        An empty ``rows`` input yields an empty list without querying.
+    """
     if not rows:
         return []
     ids = [row["order_id"] for row in rows]
@@ -95,7 +130,19 @@ def _with_items(conn, rows):
 
 
 def active_orders(status=None):
-    """Return pending and working orders (or one of them), oldest first."""
+    """Return pending and working orders (or one of them), oldest first.
+
+    Args:
+        status (str | None): Optional single status code to filter by; must be
+            ``"pending"`` or ``"working"`` when given. ``None`` returns both.
+
+    Returns:
+        list[dict]: JSON-ready order dicts as built by ``_with_items``,
+        ordered by placement time, oldest first.
+
+    Raises:
+        KitchenError: If ``status`` is not one of the active statuses.
+    """
     wanted = [status] if status else list(ACTIVE_STATUSES)
     if any(code not in ACTIVE_STATUSES for code in wanted):
         raise KitchenError("Filter by pending or working.")
@@ -110,7 +157,19 @@ def active_orders(status=None):
 
 
 def today_orders(completed=False):
-    """Return today's active or completed orders in the restaurant timezone."""
+    """Return today's active or completed orders in the restaurant timezone.
+
+    "Today" is measured against the database's current date, which follows the
+    restaurant's configured timezone.
+
+    Args:
+        completed (bool): When ``True`` return today's finished orders;
+            otherwise return today's pending and working orders.
+
+    Returns:
+        list[dict]: JSON-ready order dicts as built by ``_with_items``,
+        ordered by placement time.
+    """
     wanted = ["finished"] if completed else list(ACTIVE_STATUSES)
     with customer_db.connect() as conn:
         rows = conn.execute(
@@ -123,7 +182,17 @@ def today_orders(completed=False):
 
 
 def recent_finished(minutes=15):
-    """Return orders finished within the last few minutes, newest first."""
+    """Return orders finished within the last few minutes, newest first.
+
+    An order counts as finished at its ``kitchen_order.updated_at`` timestamp.
+
+    Args:
+        minutes (int): How far back from now to include finished orders.
+
+    Returns:
+        list[dict]: JSON-ready order dicts as built by ``_with_items``,
+        ordered by most recently finished first.
+    """
     with customer_db.connect() as conn:
         rows = conn.execute(
             f"""SELECT {_ORDER_FIELDS} {_ORDER_JOINS}
@@ -136,7 +205,17 @@ def recent_finished(minutes=15):
 
 
 def order(order_id):
-    """Return one tracked order, or raise OrderNotTracked."""
+    """Return one tracked order, or raise OrderNotTracked.
+
+    Args:
+        order_id (int): The order ID to look up.
+
+    Returns:
+        dict: A JSON-ready order dict as built by ``_with_items``.
+
+    Raises:
+        OrderNotTracked: If the order has no kitchen status row.
+    """
     with customer_db.connect() as conn:
         rows = conn.execute(
             f"SELECT {_ORDER_FIELDS} {_ORDER_JOINS} WHERE k.order_id = %s",
@@ -148,7 +227,32 @@ def order(order_id):
 
 
 def set_status(order_id, status, *, expected_today_status=None):
-    """Change an order's status and log it in one transaction; return the order."""
+    """Change an order's status and log it in one transaction; return the order.
+
+    Locks the order's ``kitchen_order`` row, validates the transition against
+    ``TRANSITIONS``, updates the row, and appends a ``kitchen_order_history``
+    entry. Re-applying the current status is a no-op but still commits.
+
+    Side effects:
+        Writes to ``kitchen_order`` (status and timestamp) and inserts into
+        ``kitchen_order_history`` when the status actually changes.
+
+    Args:
+        order_id (int): The order to update.
+        status (str): The target status code; must be a key of ``TRANSITIONS``.
+        expected_today_status (str | None): When given, require that the order
+            was placed today and currently has this status, guarding against a
+            stale kitchen board issuing a duplicate action.
+
+    Returns:
+        dict: The refreshed order as built by ``order``.
+
+    Raises:
+        KitchenError: If the status is unknown, the transition is not allowed,
+            or the expected current status no longer matches.
+        OrderNotTracked: If the order is untracked, or a current-day
+            expectation is set and the order was not placed today.
+    """
     if status not in TRANSITIONS:
         raise KitchenError("Unknown status.")
     with customer_db.connect() as conn:

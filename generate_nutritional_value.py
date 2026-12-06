@@ -1,4 +1,11 @@
-"""Generate SQL to load menu nutrition facts from MenuItems.csv."""
+"""Generate SQL to load menu nutrition facts from MenuItems.csv.
+
+Reads the menu nutrition CSV and prints an idempotent SQL script to standard
+output. The script creates and migrates the ``Nutritional_value`` table
+(including allergen and gluten-free flags plus their source classification)
+and upserts one row per menu item matched by name against ``MenuItem``. The
+SQL is printed only; pipe it into a database client to apply it.
+"""
 
 import argparse
 import csv
@@ -90,12 +97,35 @@ ESTIMATED_ALLERGEN_FLAGS = {
 
 
 def sql_string(value: str) -> str:
-    """Escape a value as a SQL string literal."""
+    """Escape a value as a SQL string literal.
+
+    Args:
+        value (str): The text to embed in generated SQL.
+
+    Returns:
+        str: The value wrapped in single quotes with embedded single quotes
+        doubled, safe to concatenate into a SQL statement.
+    """
     return "'" + value.replace("'", "''") + "'"
 
 
 def numeric_value(value: str, menu_item: str, column: str) -> str:
-    """Return a validated numeric SQL literal or NULL for a blank CSV cell."""
+    """Return a validated numeric SQL literal or NULL for a blank CSV cell.
+
+    Args:
+        value (str): The raw CSV cell text; whitespace is stripped and a blank
+            cell becomes SQL ``NULL``.
+        menu_item (str): The menu item name the value belongs to, used only
+            in error messages.
+        column (str): The source CSV column name, used only in error messages.
+
+    Returns:
+        str: ``"NULL"`` for a blank cell, otherwise the decimal rendered in
+        fixed-point notation (no exponent) for embedding in SQL.
+
+    Raises:
+        ValueError: If the cell is not a finite decimal number.
+    """
     value = value.strip()
     if not value:
         return "NULL"
@@ -113,7 +143,19 @@ def numeric_value(value: str, menu_item: str, column: str) -> str:
 
 
 def allergen_key(menu_item: str) -> str:
-    """Map exact CSV item names to Panda's allergen table names."""
+    """Map exact CSV item names to Panda's allergen table names.
+
+    Normalizes a CSV menu item name (uppercase, strips ``*`` and ``®`` marks,
+    rewrites cub-meal suffixes) and applies a small alias table for items
+    whose CSV names differ from the names used in the allergen flag tables.
+
+    Args:
+        menu_item (str): The menu item name exactly as it appears in the CSV.
+
+    Returns:
+        str: The normalized name to look up in ``ALLERGEN_FLAGS`` or
+        ``ESTIMATED_ALLERGEN_FLAGS``.
+    """
     name = menu_item.upper().strip()
     name = name.replace("*", "").replace("®", "").strip()
     if name.endswith(" - CUB MEAL ENTREE"):
@@ -134,7 +176,24 @@ def allergen_key(menu_item: str) -> str:
 
 
 def status_values(menu_item: str) -> tuple[tuple[bool, ...], str]:
-    """Return allergen/gluten booleans plus their source classification."""
+    """Return allergen/gluten booleans plus their source classification.
+
+    Resolves the nine allergen flags from Panda's official table when the
+    item is listed there under its own (unaliased) name, otherwise from the
+    project-estimated table, by combining component items for cub meals, or
+    from an all-False default for drinks and unlisted items. Cub-meal flags
+    are the OR of their components' flags.
+
+    Args:
+        menu_item (str): The menu item name exactly as it appears in the CSV.
+
+    Returns:
+        tuple: A pair ``(flags, source)`` where ``flags`` is a tuple of ten
+        booleans — the nine allergen flags in ``ALLERGEN_COLUMNS`` order
+        followed by ``is_gluten_free`` (the inverse of the wheat flag) — and
+        ``source`` is ``"PANDA_OFFICIAL_PLUS_ESTIMATES"`` for officially
+        listed items or ``"PROJECT_ESTIMATE"`` for everything else.
+    """
     key = allergen_key(menu_item)
     if key in ALLERGEN_FLAGS:
         flags = ALLERGEN_FLAGS[key]
@@ -180,7 +239,28 @@ def status_values(menu_item: str) -> tuple[tuple[bool, ...], str]:
 
 
 def read_rows(csv_path: Path) -> list[tuple[str, ...]]:
-    """Read nutrition data while retaining the CSV's less-than-one fiber value."""
+    """Read nutrition data while retaining the CSV's less-than-one fiber value.
+
+    A fiber value of ``<1`` is stored as SQL ``NULL`` with the
+    ``dietary_fiber_is_less_than_1`` flag set to ``TRUE``, preserving the
+    distinction the CSV makes. Allergen and gluten-free flags and their source
+    classification are appended per row via ``status_values``.
+
+    Args:
+        csv_path (Path): Path to the menu nutrition CSV, expected to have a
+            ``Menu Item`` column plus every source column in ``CSV_COLUMNS``.
+            A UTF-8 byte-order mark is tolerated.
+
+    Returns:
+        list[tuple[str, ...]]: One tuple per CSV row, each holding SQL
+        literals ready to embed in a VALUES clause: the quoted menu item name,
+        the numeric columns, the fiber flag, the status columns, and the
+        quoted source classification.
+
+    Raises:
+        ValueError: If required columns are missing, a menu item name is
+            blank or duplicated, or a numeric cell fails validation.
+    """
     rows = []
     seen_names = set()
     with csv_path.open(encoding="utf-8-sig", newline="") as csv_file:
@@ -220,7 +300,25 @@ def read_rows(csv_path: Path) -> list[tuple[str, ...]]:
 
 
 def generate_sql(rows: list[tuple[str, ...]]) -> str:
-    """Render an idempotent SQL import for nutrition data."""
+    """Render an idempotent SQL import for nutrition data.
+
+    The generated transaction creates the ``Nutritional_value`` table if
+    needed, migrates older schemas in place (renaming the former shellfish
+    column, converting legacy text status columns to booleans, backfilling the
+    menu item name and source columns), loads the CSV values into a temporary
+    table, rejects ambiguous menu names, warns about unmatched names, and
+    upserts the rows matched against ``MenuItem`` by name.
+
+    Args:
+        rows (list[tuple[str, ...]]): Row tuples as produced by
+            ``read_rows``.
+
+    Returns:
+        str: The complete SQL script, wrapped in a single transaction.
+
+    Raises:
+        ValueError: If ``rows`` is empty.
+    """
     if not rows:
         raise ValueError("The menu CSV contains no data rows.")
 
@@ -410,7 +508,15 @@ def generate_sql(rows: list[tuple[str, ...]]) -> str:
 
 
 def main() -> None:
-    """Print generated SQL to standard output."""
+    """Print generated SQL to standard output.
+
+    Parses the optional ``csv_file`` argument (defaulting to ``MenuItems.csv``
+    beside this script), reads its rows, and prints the import script. The
+    SQL is printed only; no database connection is opened.
+
+    Side effects:
+        Writes the SQL script to standard output.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "csv_file",

@@ -17,11 +17,20 @@ THRESHOLD_COL = "Minimum_Threshold"
 
 
 class DBError(Exception):
-    """A business-rule failure with a message that is safe to show staff."""
+    """A business-rule failure with a message that is safe to show staff.
+
+    Raised for validation problems (duplicate names, insufficient stock, inactive
+    items) rather than connectivity issues; ``error_message`` passes the text through
+    to the page unchanged.
+    """
 
 
 class DBUnavailable(Exception):
-    """The database could not be reached or is not configured."""
+    """The database could not be reached or is not configured.
+
+    Views registered against this exception render a generic 503 page instead of
+    exposing connection details.
+    """
 
 
 # ---------------------------------------------------------------------------
@@ -30,7 +39,19 @@ class DBUnavailable(Exception):
 
 
 def get_conn():
-    """Reuse or open the request-scoped staff database connection."""
+    """Reuse or open the request-scoped staff database connection.
+
+    The connection is created lazily through ``customer_db.connect()`` (looked up at
+    call time so tests can patch it), switched to autocommit mode, and cached on
+    Flask's ``g`` so every staff query in the request shares it.
+
+    Returns:
+        psycopg.Connection: The request-scoped connection in autocommit mode.
+
+    Raises:
+        DBUnavailable: If the database is unreachable or not configured; the original
+            error is logged by exception type only, never shown to staff.
+    """
     if "staff_db" not in g:
         try:
             conn = customer_db.connect()  # looked up at call time so tests can patch it
@@ -45,38 +66,86 @@ def get_conn():
 
 
 def close_conn(_exc=None):
-    """Close and remove the request-scoped staff database connection."""
+    """Close and remove the request-scoped staff database connection.
+
+    Registered as a Flask teardown callback; silently does nothing when no connection
+    was opened during the request.
+
+    Args:
+        _exc: Optional exception passed by Flask's teardown hook; ignored.
+    """
     conn = g.pop("staff_db", None)
     if conn is not None:
         conn.close()
 
 
 def _clean(row):
-    """Convert decimal row values to numbers usable by the staff interface."""
+    """Convert decimal row values to numbers usable by the staff interface.
+
+    Args:
+        row (dict): One result row keyed by column alias.
+
+    Returns:
+        dict: A new mapping with every ``Decimal`` value replaced by a ``float``;
+            other values pass through unchanged.
+    """
     return {k: float(v) if isinstance(v, Decimal) else v for k, v in row.items()}
 
 
 def query(sql, params=()):
-    """Execute a parameterized query and return normalized result rows."""
+    """Execute a parameterized query and return normalized result rows.
+
+    Args:
+        sql (str): SQL statement using ``%s`` placeholders.
+        params (tuple): Values bound to the statement's placeholders.
+
+    Returns:
+        list[dict]: All result rows, each passed through ``_clean``.
+    """
     return [_clean(r) for r in get_conn().execute(sql, params).fetchall()]
 
 
 def query_one(sql, params=()):
-    """Return the first normalized query result or None."""
+    """Return the first normalized query result or None.
+
+    Args:
+        sql (str): SQL statement using ``%s`` placeholders.
+        params (tuple): Values bound to the statement's placeholders.
+
+    Returns:
+        dict | None: The first cleaned row, or ``None`` when the query matched
+            nothing.
+    """
     rows = query(sql, params)
     return rows[0] if rows else None
 
 
 @contextmanager
 def transaction():
-    """Yields the connection inside one transaction; commits, or rolls back on error."""
+    """Yield the connection inside one transaction; commits, or rolls back on error.
+
+    Side effects: suspends the connection's autocommit behavior for the block, commits
+    all statements in the block on success, and rolls them back if the block raises.
+
+    Yields:
+        psycopg.Connection: The request-scoped connection operating transactionally.
+    """
     conn = get_conn()
     with conn.transaction():
         yield conn
 
 
 def error_message(exc):
-    """User-facing text for a database error, without connection details."""
+    """Build user-facing text for a database error, without connection details.
+
+    Args:
+        exc (Exception): The caught database or business-rule error.
+
+    Returns:
+        str: The ``DBError`` message as-is, a generic retry notice for connection
+            failures, or the PostgreSQL primary diagnostic message (falling back to
+            ``str(exc)``) for other errors.
+    """
     if isinstance(exc, DBError):
         return str(exc)
     if isinstance(exc, psycopg.OperationalError):
@@ -96,7 +165,16 @@ _INV_COLS = (
 
 
 def fetch_inventory(active=True):
-    """Active (or discontinued) inventory items, ordered by name."""
+    """Active (or discontinued) inventory items, ordered by name.
+
+    Args:
+        active (bool): ``True`` for active items, ``False`` for discontinued ones.
+
+    Returns:
+        list[dict]: Item rows (``id``, ``name``, ``unit``, ``threshold``,
+            ``quantity``, ``shelf_life_days``) with an added ``low`` flag set when the
+            quantity is at or below the minimum threshold.
+    """
     rows = query(
         f"SELECT {_INV_COLS} FROM Inventory WHERE Active = %s ORDER BY ItemName",
         (active,),
@@ -107,7 +185,15 @@ def fetch_inventory(active=True):
 
 
 def update_quantities(changes):
-    """changes: {InventoryID: new quantity}, applied in one transaction."""
+    """Apply manager quantity edits in one transaction.
+
+    Args:
+        changes (dict): Mapping of ``InventoryID`` to its new quantity. An empty
+            mapping is a no-op with no transaction opened.
+
+    Side effects: updates ``Inventory.Quantity`` rows; commits or rolls back as a
+        unit.
+    """
     if not changes:
         return
     with transaction() as conn:
@@ -118,7 +204,25 @@ def update_quantities(changes):
 
 
 def insert_item(name, unit, threshold, quantity, shelf_life_days):
-    """Adds a brand-new inventory row (ID = MAX + 1). Names are unique, even vs inactive rows."""
+    """Adds a brand-new inventory row (ID = MAX + 1). Names are unique, even vs inactive rows.
+
+    Args:
+        name (str): Display name for the ingredient; case-insensitively unique.
+        unit (str): Measurement unit (for example ``oz`` or ``each``).
+        threshold (float): Minimum on-hand quantity before the item counts as low
+            stock.
+        quantity (float): Starting on-hand quantity.
+        shelf_life_days (int): Number of days the ingredient keeps.
+
+    Returns:
+        int: The newly assigned ``InventoryID``.
+
+    Raises:
+        DBError: If an active item already uses the name, or the name belongs to a
+            discontinued item (which must be reactivated instead).
+
+    Side effects: inserts one ``Inventory`` row inside a transaction.
+    """
     with transaction() as conn:
         row = conn.execute(
             "SELECT Active AS active FROM Inventory WHERE LOWER(ItemName) = LOWER(%s)",
@@ -142,7 +246,19 @@ def insert_item(name, unit, threshold, quantity, shelf_life_days):
 
 
 def reactivate_inventory_item(inventory_id, starting_quantity):
-    """Restore an inventory ingredient with a validated starting quantity."""
+    """Restore an inventory ingredient with a validated starting quantity.
+
+    Args:
+        inventory_id (int): ID of the discontinued item to restore.
+        starting_quantity (float): On-hand quantity to set on reactivation.
+
+    Raises:
+        DBError: If no matching discontinued row exists (already active or unknown
+            ID).
+
+    Side effects: sets ``Active = TRUE`` and replaces the stored quantity in one
+        transaction.
+    """
     with transaction() as conn:
         cur = conn.execute(
             "UPDATE Inventory SET Quantity = %s, Active = TRUE "
@@ -156,7 +272,17 @@ def reactivate_inventory_item(inventory_id, starting_quantity):
 
 
 def discontinue_inventory_item(inventory_id):
-    """Mark an inventory ingredient inactive without deleting its history."""
+    """Mark an inventory ingredient inactive without deleting its history.
+
+    Args:
+        inventory_id (int): ID of the item to discontinue.
+
+    Raises:
+        DBError: If no inventory row matches the ID.
+
+    Side effects: sets ``Active = FALSE`` on one ``Inventory`` row in a transaction;
+        order and recipe history referencing the row is preserved.
+    """
     with transaction() as conn:
         cur = conn.execute(
             "UPDATE Inventory SET Active = FALSE WHERE InventoryID = %s",
@@ -172,7 +298,16 @@ def discontinue_inventory_item(inventory_id):
 
 
 def fetch_menu_items(active=True):
-    """Read menu records filtered by active status."""
+    """Read menu records filtered by active status.
+
+    Args:
+        active (bool): ``True`` for active menu items, ``False`` for discontinued
+            ones.
+
+    Returns:
+        list[dict]: Rows with ``id``, ``name``, ``price``, and ``category``, ordered
+            by ``MenuItemID``.
+    """
     return query(
         "SELECT MenuItemID AS id, MenuItemName AS name, Price AS price, Category AS category "
         "FROM MenuItem WHERE Active = %s ORDER BY MenuItemID",
@@ -181,7 +316,14 @@ def fetch_menu_items(active=True):
 
 
 def update_prices(changes):
-    """changes: {MenuItemID: new price}, applied in one transaction."""
+    """Apply manager price edits in one transaction.
+
+    Args:
+        changes (dict): Mapping of ``MenuItemID`` to its new price. An empty mapping
+            is a no-op with no transaction opened.
+
+    Side effects: updates ``MenuItem.Price`` rows; commits or rolls back as a unit.
+    """
     if not changes:
         return
     with transaction() as conn:
@@ -192,7 +334,15 @@ def update_prices(changes):
 
 
 def valid_recipe_qty(qty):
-    """Positive, at most 9,999,999.999, at most three decimal places."""
+    """Check a recipe quantity: positive, at most 9,999,999.999, at most three decimal places.
+
+    Args:
+        qty: The candidate quantity, typically a raw form string.
+
+    Returns:
+        bool: ``True`` when the value parses as a finite positive ``Decimal`` within
+            the allowed range and precision, ``False`` otherwise (never raises).
+    """
     try:
         d = Decimal(str(qty))
     except InvalidOperation:
@@ -203,7 +353,18 @@ def valid_recipe_qty(qty):
 
 
 def fetch_menu_recipe(menu_item_id):
-    """List active ingredients and any discontinued ingredients in this recipe."""
+    """List active ingredients and any discontinued ingredients in this recipe.
+
+    Discontinued ingredients still appear (marked ``active=False``) when they are part
+    of the current recipe so the editor can keep or remove them.
+
+    Args:
+        menu_item_id (int): ID of the menu item whose recipe is being edited.
+
+    Returns:
+        list[dict]: Ingredient rows with ``id``, ``name``, ``unit``, ``active``, and
+            ``qty`` (``None`` for active ingredients not yet in the recipe).
+    """
     return query(
         "SELECT i.InventoryID AS id, i.ItemName AS name, i.Unit AS unit, "
         "i.Active AS active, r.QuantityRequired AS qty FROM Inventory i "
@@ -215,7 +376,16 @@ def fetch_menu_recipe(menu_item_id):
 
 
 def write_menu_recipe(conn, menu_item_id, ingredients):
-    """Write recipe rows after the caller validates the ingredients."""
+    """Write recipe rows after the caller validates the ingredients.
+
+    Args:
+        conn (psycopg.Connection): Open connection already inside a transaction.
+        menu_item_id (int): Menu item receiving the recipe rows.
+        ingredients (dict): Mapping of ``InventoryID`` to ``QuantityRequired``.
+
+    Side effects: inserts one ``MenuItemInventory`` row per ingredient within the
+        caller's transaction; an empty mapping inserts nothing.
+    """
     if ingredients:
         conn.cursor().executemany(
             "INSERT INTO MenuItemInventory (MenuItemID, InventoryID, QuantityRequired) "
@@ -225,7 +395,24 @@ def write_menu_recipe(conn, menu_item_id, ingredients):
 
 
 def update_menu_item(menu_item_id, category, entree_count, ingredients):
-    """Update an active item's category and replace its recipe atomically."""
+    """Update an active item's category and replace its recipe atomically.
+
+    Args:
+        menu_item_id (int): ID of the item to update.
+        category (str): New classification, one of the manager menu categories.
+        entree_count (int): Number of entrees included for meal items; 0 otherwise.
+        ingredients (dict): Mapping of ``InventoryID`` to ``QuantityRequired`` for
+            the replacement recipe.
+
+    Raises:
+        DBError: If the item is no longer active, or a discontinued ingredient is
+            being re-added with a different quantity (discontinued ingredients may
+            only be kept or removed).
+
+    Side effects: locks ``MenuItem``/``MenuItemInventory`` before inventory locks to
+        match checkout's table order, then updates the row and replaces its recipe in
+        one transaction.
+    """
     with transaction() as conn:
         # Acquire these locks before inventory locks, matching checkout's table order.
         conn.execute("LOCK TABLE MenuItem, MenuItemInventory IN ROW EXCLUSIVE MODE")
@@ -260,6 +447,25 @@ def insert_menu_item(name, category, price, ingredients):
 
     A discontinued item with the same name is reactivated instead, keeping its existing
     recipe. ingredients: {InventoryID: QuantityRequired}. Returns (id, reactivated).
+
+    Args:
+        name (str): Display name; case-insensitively unique among active items.
+        category (str): Menu classification for the item.
+        price (float): Standalone price.
+        ingredients (dict): Mapping of ``InventoryID`` to ``QuantityRequired``.
+
+    Returns:
+        tuple: ``(id, reactivated)`` — the ``MenuItemID`` and ``True`` when an existing
+            discontinued item was restored rather than created.
+
+    Raises:
+        DBError: If an active item already uses the name, multiple discontinued items
+            share it, an ingredient quantity fails ``valid_recipe_qty``, or a selected
+            ingredient is missing or discontinued.
+
+    Side effects: inserts (or reactivates) one ``MenuItem`` row and writes its
+        ``MenuItemInventory`` recipe rows inside one transaction; ingredient rows are
+        locked while validated.
     """
     with transaction() as conn:
         existing = None
@@ -309,7 +515,16 @@ def insert_menu_item(name, category, price, ingredients):
 
 
 def discontinue_menu_item(menu_item_id):
-    """Mark a menu item inactive while retaining its recipe and order history."""
+    """Mark a menu item inactive while retaining its recipe and order history.
+
+    Args:
+        menu_item_id (int): ID of the menu item to discontinue.
+
+    Raises:
+        DBError: If no menu row matches the ID.
+
+    Side effects: sets ``Active = FALSE`` on one ``MenuItem`` row in a transaction.
+    """
     with transaction() as conn:
         cur = conn.execute(
             "UPDATE MenuItem SET Active = FALSE WHERE MenuItemID = %s", (menu_item_id,)
@@ -324,7 +539,13 @@ def discontinue_menu_item(menu_item_id):
 
 
 def fetch_today_orders():
-    """Read orders placed on the current restaurant date."""
+    """Read orders placed on the current restaurant date.
+
+    Returns:
+        list[dict]: Order rows with ``id``, 12-hour ``time_made``, ``total``, an
+            ``online`` flag (``True`` for customer web orders), and the web receipt's
+            ``payment_method`` (``None`` for in-store orders), newest first.
+    """
     return query(
         "SELECT o.OrderID AS id, TO_CHAR(o.OrderTime, 'HH12:MI:SS AM') AS time_made, "
         "o.Total AS total, (w.order_id IS NOT NULL) AS online, "
@@ -336,7 +557,17 @@ def fetch_today_orders():
 
 
 def fetch_order_items(order_id):
-    """Read ticket lines and selected meal components for an order."""
+    """Read ticket lines and selected meal components for an order.
+
+    Args:
+        order_id (int): ID of the order whose lines are being viewed.
+
+    Returns:
+        list[dict]: Line rows with ``name``, ``qty``, and ``selections`` — a
+            newline-separated list of chosen meal components, ``'Selections not
+            recorded'`` for legacy meal lines, or an empty string for standalone
+            items.
+    """
     return query(
         "SELECT m.MenuItemName AS name, oi.Qty AS qty, COALESCE((SELECT STRING_AGG("
         "s.Qty::text || 'x ' || sm.MenuItemName, CHR(10) ORDER BY sm.Category DESC, "
@@ -356,7 +587,15 @@ def fetch_order_items(order_id):
 
 
 def menu_for_category(category):
-    """Active menu items in a category whose recipe uses no discontinued ingredient."""
+    """Active menu items in a category whose recipe uses no discontinued ingredient.
+
+    Args:
+        category (str): One of the cashier categories (for example ``"Meals"``).
+
+    Returns:
+        list[dict]: Sellable items with ``id``, ``name``, ``price``, and
+            ``entree_count``, ordered by ``MenuItemID``.
+    """
     return query(
         "SELECT m.MenuItemID AS id, m.MenuItemName AS name, m.Price AS price, "
         "COALESCE(m.EntreeCount, 0) AS entree_count "
@@ -370,7 +609,18 @@ def menu_for_category(category):
 
 
 def active_menu_item(menu_item_id):
-    """Read a menu item only when it is active."""
+    """Read a menu item only when it is active.
+
+    Args:
+        menu_item_id (int): ID of the menu item to load.
+
+    Returns:
+        dict: Row with ``id``, ``name``, ``price``, ``category``, and
+            ``entree_count``.
+
+    Raises:
+        DBError: If the item does not exist or is discontinued.
+    """
     row = query_one(
         "SELECT MenuItemID AS id, MenuItemName AS name, Price AS price, Category AS category, "
         "COALESCE(EntreeCount, 0) AS entree_count "
@@ -383,7 +633,18 @@ def active_menu_item(menu_item_id):
 
 
 def meal_options(category):
-    """Choices for a meal slot ('Sides' or 'Entrees'), soups excluded, with standalone prices."""
+    """Choices for a meal slot ('Sides' or 'Entrees'), soups excluded, with standalone prices.
+
+    Args:
+        category (str): ``"Sides"`` or ``"Entrees"``.
+
+    Returns:
+        list[dict]: Active items in the category with ``id``, ``name``, and
+            ``price``, ordered by name.
+
+    Raises:
+        DBError: If the category has no active items to offer.
+    """
     rows = query(
         "SELECT MenuItemID AS id, MenuItemName AS name, Price AS price FROM MenuItem "
         "WHERE Category = %s AND Active = TRUE AND MenuItemName NOT LIKE '%%SOUP%%' "
@@ -397,7 +658,19 @@ def meal_options(category):
 
 def meal_price(base, entree_count, components, kinds, prices):
     """Unit price of a meal: the base price covers one side and the included entrees;
-    extra components are charged at their standalone prices (CashierGUI.mealPrice)."""
+    extra components are charged at their standalone prices (CashierGUI.mealPrice).
+
+    Args:
+        base (float): Standalone price of the meal item.
+        entree_count (int): Number of entrees the base price includes.
+        components (list[int]): Menu item IDs chosen for the side/entree slots.
+        kinds (dict): Mapping of component ID to its category (``"Sides"`` or
+            ``"Entrees"``).
+        prices (dict): Mapping of component ID to its standalone price.
+
+    Returns:
+        float: The computed unit price for the customized meal.
+    """
     free_sides, free_entrees, extra = 1, entree_count, 0.0
     for comp in components:
         if kinds.get(comp) == "Sides":
@@ -412,7 +685,15 @@ def meal_price(base, entree_count, components, kinds, prices):
 
 
 def _components(line):
-    """Return meal components or the standalone item for a ticket line."""
+    """Return meal components or the standalone item for a ticket line.
+
+    Args:
+        line (dict): A cart line with ``menu_item_id`` and ``selections`` keys.
+
+    Returns:
+        list[int]: The base item ID followed by every selected component ID — the
+            full set of menu items whose recipes the line consumes.
+    """
     return [line["menu_item_id"]] + list(line["selections"])
 
 
@@ -421,6 +702,21 @@ def validate_cart(lines, conn=None):
 
     Returns {InventoryID: total quantity required}. Raises DBError if an item is
     inactive, has no recipe, or stock is insufficient.
+
+    Args:
+        lines (list[dict]): Cart lines with ``menu_item_id``, ``selections``, and
+            ``qty``.
+        conn (psycopg.Connection, optional): Connection to read through; defaults to
+            the request-scoped connection. Callers inside a transaction pass their own
+            so validation sees their locked view of the data.
+
+    Returns:
+        dict: Mapping of ``InventoryID`` to the total ``Decimal`` quantity the cart
+            requires.
+
+    Raises:
+        DBError: If any item is inactive, has no recipe, a required inventory row is
+            missing, or stock is insufficient.
     """
     conn = conn or get_conn()
     required = {}
@@ -462,7 +758,24 @@ def validate_cart(lines, conn=None):
 def checkout(lines, total):
     """Writes the order in one transaction: Orders, OrderItem, OrderItemSelection, and
     inventory decrements. Lock order matches the Java cashier and the customer app so
-    their MAX+1 IDs cannot collide. Returns the new OrderID."""
+    their MAX+1 IDs cannot collide. Returns the new OrderID.
+
+    Args:
+        lines (list[dict]): Cart lines with ``menu_item_id``, ``selections``, and
+            ``qty``.
+        total (float): Final order total including tax, as computed by the caller.
+
+    Returns:
+        int: The newly assigned ``OrderID``.
+
+    Raises:
+        DBError: If cart validation fails or inventory changed concurrently, rolling
+            back the entire order.
+
+    Side effects: inserts the order, its ticket lines, and meal-selection rows;
+        decrements ``Inventory.Quantity`` for every consumed ingredient; all inside a
+        single transaction.
+    """
     with transaction() as conn:
         conn.execute("LOCK TABLE MenuItem, MenuItemInventory IN SHARE MODE")
         conn.execute("LOCK TABLE Inventory IN SHARE ROW EXCLUSIVE MODE")
@@ -523,7 +836,18 @@ _ORDER_PORTIONS = (
 
 def sales_report(start, end_exclusive):
     """Qty sold, revenue, and estimated profit per menu item. Profit uses recipe cost
-    (QuantityRequired * Inventory.UnitCost); needs migrations/001_inventory_unit_costs.sql."""
+    (QuantityRequired * Inventory.UnitCost); needs migrations/001_inventory_unit_costs.sql.
+
+    Args:
+        start (datetime): Inclusive start of the reporting window.
+        end_exclusive (datetime): Exclusive end of the reporting window.
+
+    Returns:
+        list[dict]: Per-item rows with ``name``, ``qty``, ``revenue``, ``est_cost``,
+            plus computed ``profit`` and ``margin`` (percent, or ``None`` when revenue
+            is zero), ordered by revenue descending. Meal selections count toward
+            quantity but add no revenue.
+    """
     rows = query(
         "SELECT m.MenuItemName AS name, SUM(oi.Qty) AS qty, SUM(oi.PaidQty * m.Price) AS revenue, "
         "  SUM(oi.Qty) * COALESCE((SELECT SUM(mii.QuantityRequired * i.UnitCost) "
@@ -542,7 +866,17 @@ def sales_report(start, end_exclusive):
 
 
 def profit_margin_report(start_day, end_day):
-    """Per day: recorded revenue (Orders.Total), estimated ingredient cost, profit, margin."""
+    """Per day: recorded revenue (Orders.Total), estimated ingredient cost, profit, margin.
+
+    Args:
+        start_day (date): First day to include.
+        end_day (date): Last day to include.
+
+    Returns:
+        list[dict]: One row per day with ``day``, ``revenue``, ``cost``, plus computed
+            ``profit`` and ``margin`` (percent, or ``None`` when revenue is zero),
+            ordered by day. Days without orders are omitted.
+    """
     days = {}
     for r in query(
         "SELECT OrderDate AS day, SUM(Total) AS revenue FROM Orders "
@@ -571,7 +905,16 @@ def profit_margin_report(start_day, end_day):
 
 
 def usage_report(start, end_exclusive):
-    """Ingredient usage including meal recipes and selected food."""
+    """Ingredient usage including meal recipes and selected food.
+
+    Args:
+        start (datetime): Inclusive start of the reporting window.
+        end_exclusive (datetime): Exclusive end of the reporting window.
+
+    Returns:
+        list[dict]: Rows with ingredient ``name``, ``unit``, and total ``used``
+            quantity, ordered by usage descending.
+    """
     return query(
         "SELECT i.ItemName AS name, i.Unit AS unit, SUM(oi.Qty * mii.QuantityRequired) AS used "
         f"FROM Orders o JOIN {_ORDER_PORTIONS} ON oi.OrderID = o.OrderID "
@@ -584,7 +927,12 @@ def usage_report(start, end_exclusive):
 
 
 def restock_report():
-    """Active items at or below their minimum threshold."""
+    """Active items at or below their minimum threshold.
+
+    Returns:
+        list[dict]: Rows with ``name``, ``quantity``, ``threshold``, and ``unit``,
+            ordered by how far each item is below its threshold (worst first).
+    """
     return query(
         f"SELECT ItemName AS name, Quantity AS quantity, {THRESHOLD_COL} AS threshold, "
         f"Unit AS unit FROM Inventory WHERE Active = TRUE AND Quantity <= {THRESHOLD_COL} "
@@ -593,7 +941,12 @@ def restock_report():
 
 
 def hourly_sales():
-    """Today's 24 totals indexed by hour of day, for the X-report."""
+    """Today's 24 totals indexed by hour of day, for the X-report.
+
+    Returns:
+        list[float]: Order revenue totals for hours 0–23 on the current date; hours
+            without orders are ``0.0``.
+    """
     sales = [0.0] * 24
     for r in query(
         "SELECT EXTRACT(HOUR FROM OrderTime)::int AS hour, SUM(Total) AS total "
@@ -605,7 +958,17 @@ def hourly_sales():
 
 
 def reactivate_menu_item(menu_item_id):
-    """Restore a discontinued menu item while preserving its recipe."""
+    """Restore a discontinued menu item while preserving its recipe.
+
+    Args:
+        menu_item_id (int): ID of the discontinued item to restore.
+
+    Raises:
+        DBError: If no matching discontinued row exists (already active or unknown
+            ID).
+
+    Side effects: sets ``Active = TRUE`` on one ``MenuItem`` row in a transaction.
+    """
     with transaction() as conn:
         cur = conn.execute(
             "UPDATE MenuItem SET Active = TRUE "

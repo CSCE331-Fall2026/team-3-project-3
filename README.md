@@ -4,7 +4,7 @@ A publicly hosted, WCAG 2.2 AA–compliant point-of-sale and inventory web app f
 
 ## Live Links
 - **Deployed app:** https://team-3-project-3-i30w.onrender.com/
-- **Documentation:** <Cloudflare URL or "TBD">
+- **Documentation:** auto-generated API docs live in [`docs/api/`](docs/api/index.html) (Python via pdoc, JavaScript via JSDoc; regenerate with `docs/regenerate-docs.sh`). Public hosting URL: TBD.
 - **Project board (backlog + burn-up):** https://github.com/orgs/CSCE331-Fall2026/projects/22
 
 ## Roles

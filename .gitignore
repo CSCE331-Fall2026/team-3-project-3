@@ -16,3 +16,6 @@ __pycache__/
 .venv/
 
 *:Zone.Identifier
+
+# Local virtualenv used by docs/regenerate-docs.sh
+.venv-docs/
