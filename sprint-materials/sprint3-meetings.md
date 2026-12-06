@@ -40,3 +40,20 @@ frontend waiting patiently
 jp waiting on db to get emails/acc setup
 backend without blockers
 
+## Meeting 3 — Sprint Planning
+
+- **Date/time:** 2026-12-01, ~20 minutes
+- **Attendees:** Max, Vishanth, JP, Madelyn, Shakir
+- **Absent:** Null
+
+**Decisions made and progress:**
+kitchen staff need to see restock report (use the same from manager side)
+
+business as usual
+
+
+**Blockers raised:**
+
+
+
+
