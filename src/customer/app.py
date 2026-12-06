@@ -268,7 +268,7 @@ def quote():
 
 @bp.get("/api/orders")
 def order_history():
-    """Return recent web orders belonging to the signed-in customer.
+    """Return recent orders belonging to the signed-in customer.
 
     Returns:
         Response: JSON {"orders": [...]} newest first, or a 401 JSON error

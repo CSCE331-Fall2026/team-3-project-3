@@ -43,7 +43,7 @@ Accounts are linked by verified Google subject, never by matching a name or phon
 
 ## Previous orders
 
-Signed-in customers can open **Previous orders** to see their account's web orders from the rolling past calendar month, newest first. Guest orders and other customers' orders are excluded. Each order shows its date, quantities, meal choices, and original total. Reorder restores the order into the cart (with confirmation before replacing an existing cart), validates current availability and prices, and requires normal checkout review. Unavailable orders leave the existing cart untouched. No additional migration is required.
+Signed-in customers can open **Previous orders** to see their account's online orders and cashier purchases made with their rewards account from the rolling past calendar month, newest first. Guest orders and other customers' orders are excluded. Each order shows its date, quantities, meal choices, and original total. Reorder restores the order into the cart (with confirmation before replacing an existing cart), validates current availability and prices, and requires normal checkout review. Unavailable orders leave the existing cart untouched. No additional migration is required.
 
 ## Ordering behavior
 

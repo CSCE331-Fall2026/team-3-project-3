@@ -1047,11 +1047,12 @@ async function loadHistory() {
     const data = await api('/api/orders');
     if (revision !== historyRevision || !state.customer) return;
     $('history-status').textContent = data.orders.length ? '' :
-      'No orders in the past month. Orders placed while signed in will appear here.';
+      'No orders in the past month. Purchases linked to your rewards account appear here.';
     for (const order of data.orders) {
       const card = node('article', undefined, 'past-order');
       card.append(node('h3', `Order #${order.order_id}`));
       card.append(node('p', new Date(order.placed_at).toLocaleString()));
+      if (order.receipt.source === 'cashier') card.append(node('p', 'In-store purchase'));
       for (const line of order.receipt.lines) {
         card.append(node('p',
           `${line.quantity} × ${title(line.name)}${line.redeemed ? ' (redeemed)' : ''}${line.choice_names.length ? ' — ' + line.choice_names.map(title).join(' / ') : ''}`

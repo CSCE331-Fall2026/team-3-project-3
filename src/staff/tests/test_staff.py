@@ -320,6 +320,15 @@ def test_cashier_redeems_meal_by_email_and_charges_for_extras(client):
     ]
     assert one(inventory) == [{"quantity": 7}]
     assert "No items yet" in done.get_data(as_text=True)
+    with client.session_transaction() as session:
+        session["customer_id"] = 1
+    receipt = client.get("/api/orders").json["orders"][0]["receipt"]
+    assert receipt["total"] == "7.04"
+    assert receipt["lines"][0]["choice_names"] == ["FRIED RICE", "ORANGE CHICKEN"] + [
+        "ORANGE CHICKEN", "ORANGE CHICKEN"
+    ]
+    assert receipt["lines"][0]["redeemed"]
+    assert receipt["rewards"]["points_redeemed"] == 2500
 
 
 def test_cashier_attaches_account_and_awards_points_on_drink_purchase(client):
@@ -334,15 +343,39 @@ def test_cashier_attaches_account_and_awards_points_on_drink_purchase(client):
     attached = form(client, "/cashier/reward/customer", {"email": "guest@example.com"})
     assert "Rewards account attached" in attached.get_data(as_text=True)
     assert one("SELECT points FROM customer") == [{"points": 0}]
+    with client.session_transaction() as session:
+        pending_ticket = dict(session)
     done = form(client, "/cashier/checkout")
     assert "Earned 21 points." in flashes(done)
     assert one("SELECT points, lifetime_spend FROM customer") == [
         {"points": 21, "lifetime_spend": db.money("2.10")}
     ]
+    with client.session_transaction() as session:
+        session.update(pending_ticket)
+    assert "Order #1 submitted" in " ".join(flashes(form(client, "/cashier/checkout")))
     next_ticket = form(client, "/cashier/add", {"menu_item_id": 4})
     assert "Customer email" in next_ticket.get_data(as_text=True)
     assert "Earned 21 points." not in flashes(form(client, "/cashier/checkout"))
     assert one("SELECT points FROM customer") == [{"points": 21}]
+
+    with client.session_transaction() as session:
+        session["customer_id"] = 1
+    orders = client.get("/api/orders").json["orders"]
+    assert [order["order_id"] for order in orders] == [1]
+    receipt = orders[0]["receipt"]
+    assert receipt["source"] == "cashier"
+    assert receipt["lines"][0]["name"] == "BLACK TEA - SMALL"
+    assert receipt["rewards"]["points_earned"] == 21
+
+    def reorder():
+        return client.post("/api/orders/1/reorder", headers={"X-CSRF-Token": csrf(client)})
+
+    assert reorder().json["cart"] == [{"id": 4, "quantity": 1, "selections": []}]
+    other = db.google_customer("another-customer", "Other Customer")
+    with client.session_transaction() as session:
+        session["customer_id"] = other
+    assert client.get("/api/orders").json["orders"] == []
+    assert reorder().status_code == 404
 
 
 def test_customer_and_cashier_orders_share_order_ids_and_history(client):

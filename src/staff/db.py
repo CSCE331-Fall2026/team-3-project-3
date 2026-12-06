@@ -7,6 +7,7 @@ ReportWithFourQuads. Connects through src/customer/db.connect(), so it reads the
 
 from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
+from uuid import UUID, uuid5
 
 import psycopg
 from flask import current_app, g
@@ -800,7 +801,61 @@ def check_reward_balance(customer_id, points):
         )
 
 
-def checkout(lines, total, redemption=None, *, customer_id=None, subtotal=0):
+def ticket_item_names(lines):
+    """Look up the names of all ticket items and meal selections."""
+    ids = sorted({item_id for line in lines for item_id in _components(line)})
+    if not ids:
+        return {}
+    return {
+        row["id"]: row["name"]
+        for row in query(
+            "SELECT MenuItemID AS id, MenuItemName AS name FROM MenuItem WHERE MenuItemID = ANY(%s)",
+            (ids,),
+        )
+    }
+
+
+def cashier_receipt(order_id, lines, total, subtotal, redemption, reward):
+    """Capture the items, paid totals, and rewards as shown in Previous orders."""
+    names = ticket_item_names(lines)
+    receipt_lines = []
+    for line in lines:
+        redeemed = bool(redemption and line["key"] == redemption["key"])
+        price = customer_db.money(line["price"])
+        if redeemed:
+            price -= customer_db.money(redemption["discount"])
+        item = {
+            "id": line["menu_item_id"],
+            "name": names[line["menu_item_id"]],
+            "quantity": line["qty"],
+            "selections": line["selections"],
+            "choice_names": [names[item] for item in line["selections"]],
+            "unit_price": str(price),
+            "line_total": str(price * line["qty"]),
+        }
+        if redeemed:
+            item.update(redeemed=True, points_cost=redemption["points"])
+        receipt_lines.append(item)
+    total = customer_db.money(total)
+    subtotal = customer_db.money(subtotal)
+    receipt = {
+        "order_id": order_id,
+        "source": "cashier",
+        "lines": receipt_lines,
+        "subtotal": str(subtotal),
+        "tax": str(total - subtotal),
+        "total": str(total),
+        "rewards": dict(reward),
+    }
+    if redemption:
+        receipt["points_redeemed"] = redemption["points"]
+        receipt["rewards"]["points_redeemed"] = redemption["points"]
+    return receipt
+
+
+def checkout(
+    lines, total, redemption=None, *, customer_id=None, subtotal=0, browser_key=None
+):
     """Writes the order in one transaction: Orders, OrderItem, OrderItemSelection, and
     inventory decrements. Lock order matches the Java cashier and the customer app so
     their MAX+1 IDs cannot collide.
@@ -812,6 +867,7 @@ def checkout(lines, total, redemption=None, *, customer_id=None, subtotal=0):
         redemption (dict | None): Selected line, account, point cost, and discount.
         customer_id (int | None): Attached rewards account.
         subtotal (float): Paid pre-tax subtotal used to calculate points earned.
+        browser_key (str | None): Browser ID used to identify retries of linked tickets.
 
     Returns:
         tuple: The newly assigned ``OrderID`` and the points earned.
@@ -828,6 +884,19 @@ def checkout(lines, total, redemption=None, *, customer_id=None, subtotal=0):
         conn.execute("LOCK TABLE MenuItem, MenuItemInventory IN SHARE MODE")
         conn.execute("LOCK TABLE Inventory IN SHARE ROW EXCLUSIVE MODE")
         conn.execute("LOCK TABLE Orders, OrderItem IN EXCLUSIVE MODE")
+        if customer_id is not None:
+            # Ticket line keys are unique within the browser and survive POST retries.
+            line_keys = ",".join(str(line["key"]) for line in lines)
+            checkout_key = uuid5(UUID(browser_key), f"cashier:{line_keys}")
+            previous = conn.execute(
+                """SELECT order_id, customer_id, points_earned FROM customer_web_order
+                WHERE checkout_key = %s""",
+                (checkout_key,),
+            ).fetchone()
+            if previous:
+                if previous["customer_id"] != customer_id:
+                    raise DBError("This ticket was already checked out.")
+                return previous["order_id"], previous["points_earned"]
         required = validate_cart(lines, conn)
 
         if redemption:
@@ -886,6 +955,10 @@ def checkout(lines, total, redemption=None, *, customer_id=None, subtotal=0):
             except RuntimeError as exc:
                 raise DBError(str(exc)) from exc
             points_earned = result["points_earned"]
+            receipt = cashier_receipt(order_id, lines, total, subtotal, redemption, result)
+            customer_db.save_order_receipt(
+                conn, customer_id, checkout_key, browser_key, receipt, points_earned
+            )
     return order_id, points_earned
 
 

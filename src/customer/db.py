@@ -435,20 +435,29 @@ def checkout(
             if receipt.get("points_redeemed"):
                 receipt["rewards"]["points_redeemed"] = receipt["points_redeemed"]
             points_earned = receipt["rewards"]["points_earned"]
-        conn.execute(
-            """INSERT INTO customer_web_order
-            (order_id, customer_id, checkout_key, browser_key, receipt, points_earned)
-            VALUES (%s,%s,%s,%s,%s,%s)""",
-            (
-                order_id,
-                customer_id,
-                checkout_key,
-                browser_key,
-                Jsonb(receipt),
-                points_earned,
-            ),
+        save_order_receipt(
+            conn, customer_id, checkout_key, browser_key, receipt, points_earned
         )
         return receipt
+
+
+def save_order_receipt(
+    conn, customer_id, checkout_key, browser_key, receipt, points_earned
+):
+    """Store a receipt and its account association inside the order transaction."""
+    conn.execute(
+        """INSERT INTO customer_web_order
+        (order_id, customer_id, checkout_key, browser_key, receipt, points_earned)
+        VALUES (%s,%s,%s,%s,%s,%s)""",
+        (
+            receipt["order_id"],
+            customer_id,
+            checkout_key,
+            browser_key,
+            Jsonb(receipt),
+            points_earned,
+        ),
+    )
 
 
 def google_customer(subject, name, email=None):
@@ -517,7 +526,7 @@ def account(customer_id):
 
 
 def recent_orders(customer_id, order_id=None):
-    """Return only this account's web orders within the past calendar month.
+    """Return only this account's orders within the past calendar month.
 
     Args:
         customer_id (int): Customer identifier; orders belonging to other

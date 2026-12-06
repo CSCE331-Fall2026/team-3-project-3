@@ -302,18 +302,7 @@ def describe(lines):
         list[dict]: Copies of the lines with an added ``description`` joining the
             base item and component names; unknown IDs fall back to ``#<id>``.
     """
-    ids = sorted(
-        {i for line in lines for i in [line["menu_item_id"], *line["selections"]]}
-    )
-    names = {}
-    if ids:
-        names = {
-            r["id"]: r["name"]
-            for r in db.query(
-                "SELECT MenuItemID AS id, MenuItemName AS name FROM MenuItem WHERE MenuItemID = ANY(%s)",
-                (ids,),
-            )
-        }
+    names = db.ticket_item_names(lines)
     return [
         dict(
             line,
@@ -764,6 +753,7 @@ def cashier_checkout():
             redemption=redemption,
             customer_id=reward_customer_id(),
             subtotal=totals["subtotal"],
+            browser_key=session["browser_key"],
         )
     except DB_ERRORS as exc:
         flash("Order failed: " + db.error_message(exc), "error")
